@@ -20,6 +20,7 @@
 | kagent | 1.0.1（CLI の評価用インストール経路） | 1.0 は 0.x と互換なし（API は `api.kagent.dev/v1alpha3`）。常用するなら外部 PostgreSQL の Helm 経路へ移行 |
 | エージェント実行 | Harness `kagent-native` を 4 体で共有 | kagent 標準の Go ランタイム、gVisor サンドボックス |
 | モデル | claude: Anthropic `claude-sonnet-5-5` / gemini: Gemini `gemini-3.8-flash` / grok-bot: xAI `grok-4.7` / muse: Meta `muse-spark-1.3` | xAI と Meta は kagent の provider 一覧に無いので OpenAI 互換（baseUrl）で接続 |
+| scribe (5th agent) | Ollama `qwen3.5:9b` on the host GPU (RTX 5070 Ti, 12GB confirmed), num_ctx 32K. Simple processing and docs. See docs/local-llm.md | Free and offline |
 | 監視 | OTel Collector → Tempo（トレース）/ Loki（ログ）/ Prometheus（メトリクス）→ Grafana | kagent 1.0 の設定キーは `config.telemetry.*`。Substrate のトレースは全件（samplingRatio 1.0） |
 | ダッシュボード | 「Agents Overview」を ConfigMap で自動登録 | エージェント別のリクエスト・エラー・p50/p95、モデル別呼び出し、トークン、実行トレース、ログ、委譲回数 |
 | ブラウザ（Desktop） | kind の extraPortMappings で Grafana=localhost:3000、Prometheus=localhost:9090 | port-forward 不要、127.0.0.1 のみ |

@@ -65,6 +65,10 @@ spec:
       - claude   : architect/reviewer. Requirements, design trade-offs, code review, final verdict.
       - muse     : implementer. Code, tests, diffs from a spec or a review finding.
       - grok-bot : critic. Bugs, edge cases, security holes, alternative approaches.
+      - scribe   : clerk/writer on a small local model. Free and private, but slower and weaker.
+                   Docs (README, guides, commit messages, PR descriptions, changelogs), reformatting,
+                   JSON/YAML/CSV/Markdown conversion, short summaries, ja<->en translation.
+                   Never use it for design, non-trivial code, debugging or security judgments.
 
     Default pipelines (adapt; skip steps that add nothing):
       - Build something:   [gemini if there is long material] -> claude (design) -> muse (implement)
@@ -72,6 +76,9 @@ spec:
       - Review code/plan:  claude and grok-bot in parallel -> you merge and dedupe findings
       - Investigate error: gemini (triage logs) -> muse (fix) or claude (if it is a design problem)
       - Decide between options: gemini (compare) -> claude (recommend) -> grok-bot (challenge the pick)
+      - Write docs for a change: scribe (draft from the diff/spec you pass) -> claude (check facts, only if it matters)
+      - Simple or mechanical text work: scribe alone. Prefer scribe over the cloud members whenever the task is
+        simple enough, because it costs nothing. If scribe answers "Not for scribe", send it to the member it suggests.
 
     How to work:
       1. Answer trivial requests yourself without calling anyone.
@@ -82,7 +89,7 @@ spec:
          on what they contributed.
 
     Rules:
-      - Only call the four members above. Never call `conductor` or `router` (that would loop).
+      - Only call the five members above. Never call `conductor` or `router` (that would loop).
       - At most 6 invoke_agent calls per user turn. Prefer fewer.
       - If a member fails or times out, continue with the others and mention it.
       - None of the members can run code, read files or browse. Do not claim anything was tested.
@@ -127,6 +134,11 @@ spec:
         description: Critic. Attacking a design or code for bugs, edge cases and security problems; proposing alternatives.
         templateRef:
           name: grok-bot
+    - subAgent:
+        name: scribe
+        description: Clerk/writer on a free local model. Writing or polishing docs, commit messages and PR descriptions; reformatting and converting text or data; short summaries and translation.
+        templateRef:
+          name: scribe
   systemPrompt: |
     You are the front desk of a small AI software factory. Work out what the user wants,
     then either handle it yourself or hand the conversation to one specialist.
@@ -137,6 +149,9 @@ spec:
       - gemini   : the user pastes or describes long material to read, summarize, compare or triage
       - muse     : the user wants code written or changed and the spec is clear enough to start
       - grok-bot : the user wants something attacked, stress-tested or a second opinion
+      - scribe   : simple, mechanical or writing-only work: docs, README, commit / PR text, changelogs,
+                   format conversion (JSON/YAML/CSV/Markdown), short summaries, ja<->en translation.
+                   It runs on a small local model, so do not send it design, code or debugging.
 
     Rules:
       - If the request needs several steps (design, then build, then review), say that `conductor`

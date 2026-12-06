@@ -6,12 +6,23 @@
 source "$(dirname "$0")/lib.sh"
 need kagent; need jq
 
-for a in claude gemini grok-bot muse; do
+for a in claude gemini grok-bot muse scribe; do
   log "$a"
+  if [[ $a == scribe ]] && ! kubectl -n llm get endpointslice ollama-host >/dev/null 2>&1; then
+    echo "skip: run scripts/09-local-llm.sh first"; continue
+  fi
   sid="$(kagent agent session create --agent "$a" -o json | jq -r '.session.id')"
   kagent agent invoke --session "$sid" --task "Reply with one short sentence: which model are you?" \
     || echo "!! $a failed — kubectl -n kagent describe agent/$a と ModelConfig を確認"
 done
+
+if kubectl -n llm get endpointslice ollama-host >/dev/null 2>&1; then
+  log "scribe: local model tool calling"
+  sid="$(kagent agent session create --agent scribe -o json | jq -r '.session.id')"
+  kagent agent invoke --session "$sid" --timeout 10m --task \
+    "Use your write_file tool to create notes.md containing a 3-item Markdown checklist for setting up Ollama, then use read_file to read it back and reply with its content." \
+    || echo "!! scribe tool call failed: model lacks tools support or num_ctx is too small (see docs/local-llm.md)"
+fi
 
 log "conductor（他の 4 体を呼んで統合する）"
 sid="$(kagent agent session create --agent conductor -o json | jq -r '.session.id')"

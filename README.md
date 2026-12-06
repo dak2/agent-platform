@@ -26,6 +26,7 @@ OpenTelemetry → Tempo / Loki / Prometheus → Grafana で監視する構成。
 | gemini | `Gemini`（ネイティブ） | generativelanguage.googleapis.com | `gemini-3.8-flash` |
 | grok   | `OpenAI` + baseUrl | https://api.x.ai/v1 | `grok-4.7` |
 | muse   | `OpenAI` + baseUrl | https://api.meta.ai/v1 | `muse-spark-1.3` |
+| scribe | `Ollama` | Local LLM on the host GPU (see [docs/local-llm.md](docs/local-llm.md)) | `qwen3.5:9b` |
 
 xAI と Meta Model API（Muse Spark）は kagent 1.x の provider 一覧に無いので、OpenAI 互換エンドポイントとして繋ぐ。
 
@@ -38,6 +39,7 @@ cp .env.example .env && $EDITOR .env      # API キーを入れる
 ./scripts/02-observability.sh             # Tempo, Loki, kube-prometheus-stack, OTel Collector
 ./scripts/03-kagent.sh                    # kagent 1.0.1 + Agent Substrate をインストールし OTel へ接続
 ./scripts/04-agents.sh                    # Secret, ModelConfig, Harness, Agent × 4 を適用
+./scripts/09-local-llm.sh                 # Optional: Ollama on the host GPU for scribe (docs/local-llm.md)
 ./scripts/05-smoke-test.sh                # 4 体 + conductor / router に Session を作って 1 往復
 ```
 

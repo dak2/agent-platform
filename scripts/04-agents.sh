@@ -18,11 +18,15 @@ kubectl apply -f "$ROOT/agents/modelconfigs.yaml"
 kubectl apply -f "$ROOT/agents/harness.yaml"
 kubectl apply -f "$ROOT/agents/agents.yaml"
 
+log "Apply scribe (local LLM; 09-local-llm.sh sets up Ollama and the route to the host)"
+# Not left to 09-local-llm.sh alone: router references the scribe template as a subAgent.
+kubectl apply -f "$ROOT/agents/local-llm.yaml"
+
 log "連携用エージェント（conductor / router）を適用"
 kubectl apply -f "$ROOT/agents/orchestration.yaml"
 
 log "Ready 待ち"
-for a in claude gemini grok-bot muse conductor router; do
+for a in claude gemini grok-bot muse scribe conductor router; do
   kubectl -n kagent wait "agent/$a" --for=condition=Ready --timeout=3m \
     || kubectl -n kagent get "agent/$a" -o jsonpath='{.status.conditions}'; echo
 done

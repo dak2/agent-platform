@@ -6,6 +6,8 @@ prometheus:
   prometheusSpec:
     serviceMonitorSelectorNilUsesHelmValues: false
     podMonitorSelectorNilUsesHelmValues: false
+    # Not true: the host-gpu ScrapeConfig from 09-local-llm.sh has no Helm release label.
+    scrapeConfigSelectorNilUsesHelmValues: false
     retention: 7d
   service:
     type: NodePort
