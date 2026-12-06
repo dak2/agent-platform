@@ -11,7 +11,7 @@ Ubuntu desktop (Docker, RTX 5070 Ti 12GB)
 │  ├─ ate-system : Agent Substrate (gVisor sandboxes, RustFS, atelet, egress gateway)
 │  ├─ kagent     : controller, UI, dev PostgreSQL
 │  │   ├─ ModelConfig  claude / gemini / grok / muse / local
-│  │   ├─ Harness      kagent-native (shared runtime)
+│  │   ├─ Harness      kagent-native (release runtime), kagent-go (+ Go, for muse/router)
 │  │   ├─ Agent        claude / gemini / grok-bot / muse / scribe
 │  │   └─ Agent        conductor (call and merge) / router (hand-off)
 │  ├─ telemetry  : OTel Collector → Tempo (traces) / Loki (logs) / Prometheus (metrics) → Grafana
@@ -37,12 +37,19 @@ kagent 1.0 needs Kubernetes 1.37+ and kind v0.32+. API group is `api.kagent.dev/
 | scribe (Unverified) | `qwen3.5:9b` on host Ollama | `Ollama` | Cheap text work: docs, commit/PR text, conversion, translation |
 
 xAI and Meta are not kagent providers, so they use the OpenAI-compatible client.
-All agents share the `kagent-native` Harness. Grok's web/X search is a server-side xAI tool and
+All agents use the `kagent-native` Harness except muse and router, which use `kagent-go` (see below). Grok's web/X search is a server-side xAI tool and
 is not available through this path.
 
 Built-in tools: kagent-harness agents already have `bash`, `read_file`, `write_file`, `edit_file`,
 `list_files`, `grep_file` in `/data/workspace`. The prompts say so. Without egress or credentials
-the tools only reach the sandbox, which has bash and git but no language toolchains.
+the tools only reach the sandbox. The release runtime image has bash and git but no language toolchains.
+
+muse runtime (**Unverified** on hardware): Harness `kagent-go` sets `spec.workload.image` to
+`ghcr.io/dak2/agent-platform/muse-runtime@sha256:…`, built from `images/muse-runtime/Dockerfile`:
+kagent's own 1.0.1 runtime image (`golang-adk`) plus Go, so muse can run `scripts/check.sh` (or
+`go test`) before reporting. Agents have no internet, so the image carries a module cache for
+this repo's `go.mod` and sets `GOPROXY=off`. router uses it too because subAgents run in the root's
+Actor. CI stays the authoritative test gate; muse's run is fast feedback.
 
 Prompts: each AgentTemplate loads its text with `systemPromptFrom` from ConfigMap `agent-prompts`,
 key `<agent>.md`, built from `prompts/` by `apply_prompts` in `scripts/lib.sh`. Prompt text is
@@ -158,7 +165,8 @@ observability/                Tempo, Loki, kube-prometheus-stack, OTel Collector
 kagent/telemetry-values.yaml  kagent → OTel
 agents/modelconfigs.yaml      4 cloud ModelConfigs
 agents/local-llm.yaml         scribe: Service llm/ollama, ModelConfig local, agent
-agents/harness.yaml           shared Harness
+agents/harness.yaml           Harnesses: kagent-native, kagent-go (muse image)
+images/muse-runtime/          muse runtime image (built and pushed by .github/workflows/muse-image.yml)
 agents/agents.yaml            4 member agents
 agents/orchestration.yaml     conductor, router
 agents/prompts_test.go        guard: every AgentTemplate loads a prompts/ file, no inline prompts

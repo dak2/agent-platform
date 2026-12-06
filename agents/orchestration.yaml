@@ -96,5 +96,6 @@ spec:
   template:
     ref:
       name: router
+  # Not kagent-native: subAgents run in the router's Actor, so muse needs Go here too.
   harnessRef:
-    name: kagent-native
+    name: kagent-go

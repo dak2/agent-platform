@@ -17,6 +17,7 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 9 | `nvidia_smi_memory_total_bytes` exists in the GPU exporter | Fix the VRAM panel query |
 | 10 | Go orchestrator reaches `127.0.0.1:8083/mcp` (initialize handshake, `invoke_agent` reply has `structuredContent.session_id`) and members end replies with the JSON line ([orchestrator.md](orchestrator.md)) | Adjust `kagent.ParseReply` or step prompts |
 | 11 | `sync-prompts.sh` gets a new ready revision per affected Agent (ConfigMap edit plus a template annotation; docs do not say which one triggers the rebuild) | Touch a spec field of the AgentTemplate instead of an annotation |
+| 12 | muse's Actor starts on `kagent-go` (extended runtime image) and runs `scripts/check.sh` offline (gVisor, `/tmp` exec, writable `$HOME`) | Set `GOTMPDIR`/`GOCACHE` under `/data/workspace`; else move muse back to `kagent-native` and rely on CI |
 
 ## Phases
 

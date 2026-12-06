@@ -53,7 +53,7 @@ Control reads only the last JSON line of a reply, never free text.
 
 ## CI step
 
-muse's sandbox has bash and git only, so it cannot run the tests. Its report is never trusted for them.
+muse runs the checks in its sandbox (Harness `kagent-go`) for fast feedback, but its report is never trusted for them.
 muse commits and pushes; the orchestrator reads GitHub Actions for that commit
 (`.github/workflows/ci.yml`, job `test`, which runs `scripts/check.sh`).
 
