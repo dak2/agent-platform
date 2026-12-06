@@ -142,6 +142,7 @@ Docs: https://kagent.dev/docs/kagent/latest/
 | Desktop browser | kind `extraPortMappings` → Grafana `127.0.0.1:3000`, Prometheus `127.0.0.1:9090` |
 | Other devices | `tailscale serve` (HTTPS, tailnet only) |
 | Terminal (Rex, Orca, tmux) | `kagent-chat` or Claude Code with the kagent MCP, both via `127.0.0.1:8083/mcp` |
+| Slack, phone, voice (Planned) | `intake` → `orchestrator run`; see [remote-command.md](remote-command.md) |
 
 `:8083/mcp` has no auth. Keep it on `127.0.0.1`; never put it on Tailscale serve.
 Remote terminals reach it by logging in to the desktop first.
@@ -178,6 +179,8 @@ Each Session belongs to one agent; agents never share one. Long-term memory (pgv
 kind-config.yaml              kind cluster, ports 3000/9090 on 127.0.0.1
 scripts/00..08                prereqs → cluster → observability → kagent → agents → smoke test → open → remote → terminal
 scripts/09-local-llm.sh       host Ollama + GPU exporter for scribe (optional)
+scripts/10-intake.sh          Slack intake user service (optional)
+slack/manifest.yaml           Slack app manifest for intake
 scripts/lib.sh                shared helpers, loads .env
 scripts/sync-prompts.sh       roll prompts/ out to running agents (also run by the harness loop)
 observability/                Tempo, Loki, kube-prometheus-stack, OTel Collector values, dashboards
@@ -192,7 +195,8 @@ agents/prompts_test.go        guard: every AgentTemplate loads a prompts/ file, 
 prompts/<agent>.md            system prompt text, one file per agent (ConfigMap agent-prompts)
 bin/kagent-chat               terminal chat CLI (Bash, to be replaced by Go)
 cmd/orchestrator/             Go orchestrator CLI
+cmd/intake/                   Slack Socket Mode front end for the orchestrator
 internal/                     Go: factory (pure rules), orchestrator (loop driver), kagent (MCP client)
-systemd/                      MCP port-forward service
+systemd/                      MCP port-forward, harness timer, intake services
 docs/                         this documentation
 ```

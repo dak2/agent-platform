@@ -1,0 +1,15 @@
+# Not a system unit: orchestrator runs need the desktop user's kube context and the MCP forward.
+[Unit]
+Description=Factory intake (Slack Socket Mode -> orchestrator)
+After=network-online.target kagent-mcp-forward.service
+Wants=kagent-mcp-forward.service
+
+[Service]
+WorkingDirectory=%h/Dev/Sources/agent-platform
+EnvironmentFile=%h/Dev/Sources/agent-platform/.env
+ExecStart=%h/Dev/Sources/agent-platform/bin/intake
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
