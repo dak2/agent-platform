@@ -38,7 +38,7 @@ collect ─→ analyze ─→ propose PR ─→ eval ─→ merge (auto or human
 
 | Step | What |
 |---|---|
-| Collect (weekly) | Inner-loop outcomes (rounds used, cap hits), review findings on agent PRs, error spans in Tempo, error rates in Prometheus |
+| Collect (hourly) | Inner-loop outcomes (rounds used, cap hits), review findings on agent PRs, error spans in Tempo, error rates in Prometheus |
 | Analyze | claude groups recurring failures and names the cause: prompt, missing skill, missing fact, threshold |
 | Propose | muse opens a PR against Home Repo or this repo, citing the evidence |
 | Eval | Run the eval task set on the desktop cluster; post the score as a required status check `eval` |
@@ -48,6 +48,8 @@ collect ─→ analyze ─→ propose PR ─→ eval ─→ merge (auto or human
 The eval task set is a fixed list of tasks with machine-checkable pass criteria (tests, expected
 output). Runs on the desktop (self-hosted runner or the platform itself), because GitHub-hosted CI
 cannot reach the cluster.
+
+Automated as the Harness Optimization Loop: [harness-loop.md](harness-loop.md).
 
 ## Merge policy
 
@@ -86,7 +88,7 @@ The rules above are enforced by the Go orchestrator, and later proven in Lean; s
 
 - Eval task set size and cost per run.
 - How to run tests in the sandbox (custom runtime image vs kagent Sandbox).
-- Weekly job host: Kubernetes CronJob calling conductor via MCP, or a host systemd timer.
+- Job host: Kubernetes CronJob calling conductor via MCP, or a host systemd timer.
 
 Docs:
 - https://kagent.dev/docs/kagent/latest/

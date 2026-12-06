@@ -22,6 +22,7 @@ Nothing has run on real hardware yet.
 | Inner/outer loops, merge policy | [docs/self-improvement.md](docs/self-improvement.md) |
 | Control plane: Go orchestrator, Lean spec | [docs/formal-spec.md](docs/formal-spec.md) |
 | Go orchestrator code, CLI, reply protocol | [docs/orchestrator.md](docs/orchestrator.md) |
+| Harness loop: signals, auto-merge gate, revert | [docs/harness-loop.md](docs/harness-loop.md) |
 
 ## Rules
 

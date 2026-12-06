@@ -1,0 +1,106 @@
+# Harness Optimization Loop
+
+Status: **Planned**. Code is in the repo and unit-tested in a VM; the script ran end to end
+against a local git remote and a fake `gh`. **Unverified** on the desktop: needs `eval/run`,
+`prompts/<agent>.md` and a GitHub token with merge rights.
+
+The outer loop of [self-improvement.md](self-improvement.md), automated. It turns what went wrong
+in every inner loop, and every time a human had to step in, into PRs that change the harness:
+prompts, skills, AGENTS.md facts, thresholds. Within the merge policy those PRs merge themselves.
+
+## Flow
+
+```
+inner loops ─┐                                       ┌─ auto (Gate) ─→ merge ─→ watch ─┬─ ok
+             ├→ ledger ─→ cluster ─→ propose (build) ┤                                  └─ revert
+GitHub ──────┘   (JSONL)   (repeats    loop: claude, └─ human ─→ CODEOWNERS review
+ humans' reviews,          only)       muse, reviewers
+ fixes, closes, reverts
+```
+
+`scripts/harness-loop.sh` runs one pass; `systemd/harness-loop.timer` runs it hourly.
+Eval results are cached per (eval set, SHA), so a pass with no new commits runs no eval.
+
+| Stage | Command | What |
+|---|---|---|
+| Capture (loop) | `orchestrator run` | Appends test failures, review findings and escalations to the ledger |
+| Capture (human) | `orchestrator harvest` | From PRs by `FACTORY_BOT`: reviews, comments and commits by `FACTORY_HUMANS`, closed-unmerged PRs; merged `Revert "..."` PRs by anyone |
+| Cluster | `orchestrator propose -dry-run` | Groups similar signals by word overlap; keeps clusters seen in ≥2 tasks/PRs with weight ≥3 |
+| Propose | `orchestrator propose` | Runs one `build` inner loop per cluster (no cap) with the evidence; muse opens a `harness:` PR |
+| Eval | `eval/run <dir>` | Human-owned. Prints `{"tasks":{"<id>":true\|false}}` for a checkout |
+| Gate | `orchestrator gate` | Merge mode: `Classify` plus the rules below |
+| Merge | script | Squash-merge pinned to the evaluated SHA; posts status `eval` |
+| Watch | `orchestrator watch` | Re-runs eval on `main` after merge; any regression opens and merges a revert |
+
+Setup on the desktop (after Phase 0 and 4):
+
+```bash
+# .env: FACTORY_BOT=<muse GitHub login>, FACTORY_HUMANS=dak2; gh must be logged in
+cp systemd/harness-loop.{service,timer} ~/.config/systemd/user/
+systemctl --user enable --now harness-loop.timer
+scripts/harness-loop.sh            # one pass now
+```
+
+A cluster is proposed again only when its last `harness:` PR is closed (merged or not) and it
+recurred after that proposal in ≥2 new tasks/PRs. No fixed cooldown. A cluster keeps the id of
+the earlier proposal whose terms it matches, so its id survives old signals leaving the window.
+`harvest` looks back 30 days (ledger dedupes), so missed passes lose nothing.
+
+Ledger: `~/.local/state/agent-platform/ledger.jsonl` (`FACTORY_LEDGER`). One JSON signal per line.
+
+Signal weights (`factory.SignalWeight`): test-fail 1, review-reject 1, escalation 2,
+human-review 3, human-fix 4, closed-unmerged 4, revert 5.
+
+## Gate rules
+
+Auto-merge only if all hold. Anything else waits for a human.
+
+| Rule | Guards against |
+|---|---|
+| `Classify`: every path on the allowlist, none protected | Loop widening its own power (P2) |
+| Every task that passed on `main` passes on the PR | Trading one task for another at equal score |
+| Same task ids before and after | Hiding a failure by dropping a task |
+| Eval set has ≥5 tasks and at least one `canary/` task | Gaming a tiny or one-sided eval set |
+| ≤200 changed lines | Large rewrites slipping through as "wording" |
+| ≤3 auto-merges per area per 7 days | One file drifting fast |
+| <2 reverts per area per 30 days | Repeating a change that keeps failing |
+
+Area: one prompt file, one skill directory, or `observability/dashboards`.
+
+## Safeguards against eval gaming
+
+- `eval/`, `internal/factory/`, `spec/`, `.github/`, `CODEOWNERS` are protected: human merge only.
+- The script runs `eval/run` copied from `main`, never the PR's copy.
+- Canary tasks: known-bad changes reviewers must reject. A prompt that makes reviewers approve
+  everything fails them. Pass criteria are machine-checked, not LLM-judged.
+- Escalation and the 3-round cap live in `internal/factory` (protected), so a prompt change cannot
+  lower the escalation rate by escalating less.
+- Clustering and thresholds live in `internal/harness`: not on the allowlist, so human merge.
+- Only `FACTORY_HUMANS` count as human signals. PR text is untrusted; evidence is quoted as data
+  in the task.
+- The `orchestrator` binary (Gate) is also built from `main`, not the local checkout.
+- Changed paths are listed with `--no-renames`, so a rename cannot hide a deleted protected file.
+- Merge is pinned to the evaluated SHA, so a later push cannot ride on an old eval.
+
+## Not automated
+
+Human-merge categories stay human-gated: roles, routing, permissions, eval set, models/cost, infra,
+the merge policy, the Lean spec. The loop still proposes them; a human merges.
+
+## Open
+
+| Item | Status |
+|---|---|
+| `eval/run` and the task set, including canaries | Proposed (human-owned) |
+| Split prompts into `prompts/<agent>.md` so prompt PRs can auto-merge | Planned |
+| Holdout tasks the agents cannot read (outside their egress) | Proposed |
+| Ledger to Loki via the Collector `filelog` receiver; panel per cluster | Proposed |
+| Signals from Tempo error spans (attributes unverified, roadmap check 3) | Proposed |
+| Ruleset requiring status `eval` on `main` | Planned |
+
+Docs:
+- https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request
+- https://docs.github.com/en/rest/commits/statuses#create-a-commit-status
+- https://docs.github.com/en/rest/pulls/reviews
+- https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html
+- https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/filelogreceiver

@@ -1,0 +1,10 @@
+# Not a system unit: it uses the desktop user's gh login, git identity and kube context.
+[Unit]
+Description=Harness Optimization Loop (one pass)
+After=network-online.target kagent-mcp-forward.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Dev/Sources/agent-platform
+ExecStart=%h/Dev/Sources/agent-platform/scripts/harness-loop.sh
+TimeoutStartSec=8h

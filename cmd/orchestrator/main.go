@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/dak2/agent-platform/internal/factory"
-	"github.com/dak2/agent-platform/internal/kagent"
 	"github.com/dak2/agent-platform/internal/orchestrator"
 )
 
@@ -21,8 +20,16 @@ const usage = `usage:
   orchestrator run -kind <kind> [task]     task from args or stdin; kinds: %s
   orchestrator merge-mode [-before N -after N] < paths   changed paths, one per line
 
+Harness loop (docs/harness-loop.md):
+  orchestrator harvest [-repo o/n] [-since 720h]     human interventions on GitHub -> ledger
+  orchestrator propose [-dry-run]                    cluster ledger, run a build loop per cluster
+  orchestrator gate -before b.json -after a.json -lines N < paths   merge mode with anti-gaming rules
+  orchestrator watch -before b.json -after a.json    post-merge check; exit 2 means revert
+  orchestrator record -kind auto-merge|watch-revert -ref URL < paths
+
 Env: KAGENT_MCP_URL (default http://127.0.0.1:8083/mcp), KAGENT_USER (admin@kagent.dev),
-KAGENT_NAMESPACE (kagent).
+KAGENT_NAMESPACE (kagent), FACTORY_LEDGER (~/.local/state/agent-platform/ledger.jsonl),
+GITHUB_TOKEN, FACTORY_BOT, FACTORY_HUMANS.
 Exit: 0 answered / pr-opened / auto, 2 escalated / human, 1 error.
 `
 
@@ -38,6 +45,16 @@ func main() {
 		code, err = runCmd(os.Args[2:])
 	case "merge-mode":
 		code, err = mergeCmd(os.Args[2:], os.Stdin)
+	case "harvest":
+		code, err = harvestCmd(os.Args[2:])
+	case "propose":
+		code, err = proposeCmd(os.Args[2:])
+	case "gate":
+		code, err = gateCmd(os.Args[2:], os.Stdin)
+	case "watch":
+		code, err = watchCmd(os.Args[2:])
+	case "record":
+		code, err = recordCmd(os.Args[2:], os.Stdin)
 	default:
 		fmt.Fprintf(os.Stderr, usage, kinds())
 		os.Exit(1)
@@ -76,8 +93,7 @@ func runCmd(args []string) (int, error) {
 	r := &orchestrator.Runner{}
 	// Not dial first: a request with no route must reach a human even when kagent is down.
 	if !factory.Route(factory.Kind(*kind)).Human {
-		c, err := kagent.Dial(ctx, env("KAGENT_MCP_URL", "http://127.0.0.1:8083/mcp"),
-			env("KAGENT_USER", "admin@kagent.dev"), env("KAGENT_NAMESPACE", "kagent"))
+		c, err := dial(ctx)
 		if err != nil {
 			return 0, err
 		}
@@ -85,6 +101,10 @@ func runCmd(args []string) (int, error) {
 		r.Agents = c
 	}
 	res := r.Run(ctx, factory.Kind(*kind), task)
+	// Not fail the run on a ledger error: the answer matters more than the signal.
+	if err := book().Append(orchestrator.Signals(res, runID(), time.Now())...); err != nil {
+		fmt.Fprintln(os.Stderr, "orchestrator: ledger:", err)
+	}
 	if err := printJSON(res); err != nil {
 		return 0, err
 	}
