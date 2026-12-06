@@ -11,6 +11,7 @@ cp .env.example .env && $EDITOR .env   # API keys, Grafana password
 ./scripts/02-observability.sh          # Tempo, Loki, kube-prometheus-stack, OTel Collector
 ./scripts/03-kagent.sh                 # kagent 1.0.1 + Agent Substrate, wired to OTel
 ./scripts/04-agents.sh                 # Secrets, ModelConfigs, Harness, agents, conductor, router
+./scripts/09-local-llm.sh              # Ollama on the host GPU for scribe (optional, sudo, after 01 and 03)
 ./scripts/05-smoke-test.sh             # one round trip per agent
 ./scripts/06-open.sh                   # open Grafana
 ./scripts/07-remote-access.sh          # Tailscale serve for other devices (optional)
@@ -65,6 +66,17 @@ Cloudflare Tunnel + Access (auth required).
 
 Empty panels: check `gen_ai_invoke_agent_duration_seconds_count` exists and the Session was created
 after telemetry was enabled.
+
+## Local LLM (scribe)
+
+- Host CLI: every `ollama` command needs `OLLAMA_HOST=http://<kind gateway IP>:11434` (09 prints it).
+- Not reachable from the cluster:
+  `kubectl -n llm run t --rm -i --restart=Never --image=curlimages/curl -- -sS http://ollama.llm.svc.cluster.local:11434/api/version`,
+  then `journalctl -u ollama -n 50` and `sudo ufw status`.
+- Egress denials: `kubectl logs -n ate-system deploy/atenet-egress -c agentgateway --tail=100 | grep ollama`.
+  If 403, add an EgressPolicy with origin `http://ollama.llm.svc.cluster.local:11434` to `agent/scribe` `spec.egressPolicyRefs`.
+- Bad or missing tool calls: `ollama show <model>` must list `tools`; check CONTEXT in `ollama ps`.
+- Slow: `ollama ps` PROCESSOR should be `100% GPU`; lower `LOCAL_LLM_NUM_CTX`. qwen3.5 thinks by default.
 
 ## Troubleshooting orchestration
 

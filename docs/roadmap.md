@@ -12,6 +12,9 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 4 | Meta Model API accepts kagent's `tools`, `tool_choice` and history | Strip tools for muse or change model |
 | 5 | kagent runtime handles Gemini 3.8 thought signatures | Pin another Gemini model |
 | 6 | `grok-4.7` works over Chat Completions (xAI lists Responses API) | Pin another Grok model |
+| 7 | The egress gateway reaches the host Ollama through `ollama.llm.svc` (host IP behind an EndpointSlice) | Add an EgressPolicy for that origin; else run Ollama in kind |
+| 8 | `qwen3.5:9b` calls tools correctly through kagent's `Ollama` provider (`05` checks it) | Try another tools model, or `provider: OpenAI` with `baseUrl: http://ollama.llm.svc.cluster.local:11434/v1` |
+| 9 | `nvidia_smi_memory_total_bytes` exists in the GPU exporter | Fix the VRAM panel query |
 
 ## Phases
 
@@ -19,7 +22,7 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 |---|---|---|---|
 | 0 | Run `00`–`05` on the desktop; clear the checks above | All agents + conductor + router answer once; Grafana shows traces | Next |
 | 1 | `kagent-chat` in Go (sessions, streaming) | Same commands as the Bash version, streaming output | Planned |
-| 2 | `scribe` on host Ollama | scribe answers via conductor; GPU panel shows load | Planned |
+| 2 | `scribe` on host Ollama (in repo, `09-local-llm.sh`) | scribe answers via conductor; GPU panel shows load; checks 7–9 pass | Unverified |
 | 3 | Home Repo: AGENTS.md in prompts, fix "no tools" prompts, read-only GitHub egress | gemini clones this repo and summarizes it | Proposed |
 | 4 | muse gets GitHub write + GitHub MCP; `main` ruleset | design → push → review → fix → PR, human merges | Proposed |
 | 5 | Self-improvement: inner loop with tests and send-back, outer loop with eval set and merge policy ([self-improvement.md](self-improvement.md)) | A weekly PR improves eval score and auto-merges within policy | Proposed |
