@@ -16,6 +16,7 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 8 | `qwen3.5:9b` calls tools correctly through kagent's `Ollama` provider (`05` checks it) | Try another tools model, or `provider: OpenAI` with `baseUrl: http://ollama.llm.svc.cluster.local:11434/v1` |
 | 9 | `nvidia_smi_memory_total_bytes` exists in the GPU exporter | Fix the VRAM panel query |
 | 10 | Go orchestrator reaches `127.0.0.1:8083/mcp` (initialize handshake, `invoke_agent` reply has `structuredContent.session_id`) and members end replies with the JSON line ([orchestrator.md](orchestrator.md)) | Adjust `kagent.ParseReply` or step prompts |
+| 11 | Editing ConfigMap `agent-prompts` alone builds a new revision (docs: "a prompt can change without editing the agent") | Bump an annotation on the AgentTemplate in `apply_prompts` |
 
 ## Phases
 
@@ -24,9 +25,9 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 0 | Run `00`–`05` on the desktop; clear the checks above | All agents + conductor + router answer once; Grafana shows traces | Next |
 | 1 | `kagent-chat` in Go (sessions, streaming) | Same commands as the Bash version, streaming output | Planned |
 | 2 | `scribe` on host Ollama (in repo, `09-local-llm.sh`) | scribe answers via conductor; GPU panel shows load; checks 7–9 pass | Unverified |
-| 3 | Home Repo: AGENTS.md in prompts, fix "no tools" prompts, read-only GitHub egress | gemini clones this repo and summarizes it | Proposed |
+| 3 | Home Repo: AGENTS.md in prompts, read-only GitHub egress | gemini clones this repo and summarizes it | Proposed |
 | 4 | muse gets GitHub write + GitHub MCP; `main` ruleset | design → push → review → fix → PR, human merges | Proposed |
-| 5 | Self-improvement: inner loop with tests and send-back, outer loop automated as the Harness Optimization Loop ([harness-loop.md](harness-loop.md)) | A harness PR improves eval score and auto-merges within policy | In progress: loop, gate, watch and script built; needs `eval/run`, `prompts/<agent>.md`, Phase 4 |
+| 5 | Self-improvement: inner loop with tests and send-back, outer loop automated as the Harness Optimization Loop ([harness-loop.md](harness-loop.md)) | A harness PR improves eval score and auto-merges within policy | In progress: loop, gate, watch and script built; needs `eval/run`, Phase 4 |
 | 6 | Go orchestrator owns loop, merge and routing ([orchestrator.md](orchestrator.md)) | P1–P6 hold in Go property tests; one `build` run on the desktop opens a PR | In progress: built and unit-tested; needs Phase 0 and 4 to run |
 | 7 | Lean spec of P1–P6; generate CODEOWNERS, rulesets, egress from it | `lake build` proves P1–P6; Go passes differential tests; config diff check green | Proposed |
 | 8 | Go public: tested versions in README (gitleaks scan clean and MIT LICENSE added 2026-12-06) | Works on hardware | Planned |

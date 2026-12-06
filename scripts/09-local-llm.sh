@@ -93,6 +93,7 @@ if ollama ps | grep -q "CPU"; then
   echo "!! Part of the model runs on the CPU (not enough VRAM). Lower LOCAL_LLM_NUM_CTX or use a smaller model." >&2
 fi
 
+apply_prompts
 log "Apply the Service, ModelConfig and scribe"
 kubectl apply -f "$ROOT/agents/local-llm.yaml"
 

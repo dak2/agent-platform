@@ -41,9 +41,14 @@ All agents share the `kagent-native` Harness. Grok's web/X search is a server-si
 is not available through this path.
 
 Built-in tools: kagent-harness agents already have `bash`, `read_file`, `write_file`, `edit_file`,
-`list_files`, `grep_file` in `/data/workspace`. The current systemPrompts say "You have no tools";
-that is wrong and will be fixed with the Home Repo work. Without egress or credentials the tools
-only reach the sandbox.
+`list_files`, `grep_file` in `/data/workspace`. The prompts say so. Without egress or credentials
+the tools only reach the sandbox, which has bash and git but no language toolchains.
+
+Prompts: each AgentTemplate loads its text with `systemPromptFrom` from ConfigMap `agent-prompts`,
+key `<agent>.md`, built from `prompts/` by `apply_prompts` in `scripts/lib.sh`. Prompt text is
+auto-merge; the YAML around it (model, tools, routing) is human-merge
+([self-improvement.md](self-improvement.md)).
+https://kagent.dev/docs/kagent/latest/agents/system-prompts/
 
 ## Local LLM: scribe (Unverified)
 
@@ -155,6 +160,8 @@ agents/local-llm.yaml         scribe: Service llm/ollama, ModelConfig local, age
 agents/harness.yaml           shared Harness
 agents/agents.yaml            4 member agents
 agents/orchestration.yaml     conductor, router
+agents/prompts_test.go        guard: every AgentTemplate loads a prompts/ file, no inline prompts
+prompts/<agent>.md            system prompt text, one file per agent (ConfigMap agent-prompts)
 bin/kagent-chat               terminal chat CLI (Bash, to be replaced by Go)
 cmd/orchestrator/             Go orchestrator CLI
 internal/                     Go: factory (pure rules), orchestrator (loop driver), kagent (MCP client)

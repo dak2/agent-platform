@@ -17,3 +17,11 @@ OTEL_ENDPOINT="http://otel-collector.telemetry.svc.cluster.local:4317"
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 need() { command -v "$1" >/dev/null 2>&1 || { echo "missing: $1" >&2; exit 1; }; }
+
+# Not one ConfigMap per agent: one key per prompts/<agent>.md keeps adding an agent to a new file only.
+# https://kagent.dev/docs/kagent/latest/agents/system-prompts/
+apply_prompts() {
+  log "Storing prompts/*.md in ConfigMap 'agent-prompts'"
+  kubectl -n kagent create configmap agent-prompts --from-file="$ROOT/prompts" \
+    --dry-run=client -o yaml | kubectl apply -f -
+}

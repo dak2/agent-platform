@@ -75,9 +75,9 @@ Enforced by GitHub, not by prompts.
 - `CODEOWNERS` assigns every human-merge path to the owner, with "require review from code owners".
   Auto-merge paths have no owner, so they need no human approval.
 - `scope` check fails if a PR labeled `auto` touches any human-merge path.
-- Path-based ownership needs one change per file type. Today `agents/agents.yaml` mixes prompt text
-  with model and tool fields. Plan: move prompt text to `prompts/<agent>.md` (auto), keep YAML
-  (human), and load prompts with `systemPromptFrom` ConfigMaps.
+- Path-based ownership needs one change per file type: prompt text is in `prompts/<agent>.md` (auto),
+  model, tool and routing fields stay in `agents/*.yaml` (human). AgentTemplates load prompts with
+  `systemPromptFrom` from ConfigMap `agent-prompts`.
 - Every auto-merge is logged (PR, eval before/after) in `docs/decisions.md` or a changelog file.
 - Regression after merge: a revert PR is opened and auto-merged; repeated reverts on the same
   area pause auto-merge for it until a human looks.

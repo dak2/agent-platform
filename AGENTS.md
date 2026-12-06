@@ -31,6 +31,8 @@ Nothing has run on real hardware yet.
 - Check field names against the official docs: https://kagent.dev/docs/kagent/latest/
 - Formats: manifests/values in YAML, setup in numbered idempotent Bash scripts, stateful CLIs in Go.
 - Go: `go test ./...` must pass. Keep `internal/factory` pure (no I/O); it mirrors the planned Lean spec.
+- Prompt text goes in `prompts/<agent>.md`, never inline `systemPrompt` in `agents/*.yaml`
+  (`go test ./agents` checks it).
 - Never commit secrets. Keys live in `.env` (gitignored) and become Kubernetes Secrets.
 - Keep `:8083/mcp` on `127.0.0.1`; it has no auth.
 - Label claims in docs as Decided / Planned / Proposed / Unverified. Do not call anything
