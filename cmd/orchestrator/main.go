@@ -1,0 +1,149 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"strings"
+	"time"
+
+	"github.com/dak2/agent-platform/internal/factory"
+	"github.com/dak2/agent-platform/internal/kagent"
+	"github.com/dak2/agent-platform/internal/orchestrator"
+)
+
+const usage = `usage:
+  orchestrator run -kind <kind> [task]     task from args or stdin; kinds: %s
+  orchestrator merge-mode [-before N -after N] < paths   changed paths, one per line
+
+Env: KAGENT_MCP_URL (default http://127.0.0.1:8083/mcp), KAGENT_USER (admin@kagent.dev),
+KAGENT_NAMESPACE (kagent).
+Exit: 0 answered / pr-opened / auto, 2 escalated / human, 1 error.
+`
+
+func main() {
+	if len(os.Args) < 2 {
+		fmt.Fprintf(os.Stderr, usage, kinds())
+		os.Exit(1)
+	}
+	var code int
+	var err error
+	switch os.Args[1] {
+	case "run":
+		code, err = runCmd(os.Args[2:])
+	case "merge-mode":
+		code, err = mergeCmd(os.Args[2:], os.Stdin)
+	default:
+		fmt.Fprintf(os.Stderr, usage, kinds())
+		os.Exit(1)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "orchestrator:", err)
+		os.Exit(1)
+	}
+	os.Exit(code)
+}
+
+func runCmd(args []string) (int, error) {
+	fs := flag.NewFlagSet("run", flag.ContinueOnError)
+	kind := fs.String("kind", "", "request kind")
+	timeout := fs.Duration("timeout", 2*time.Hour, "whole run")
+	if err := fs.Parse(args); err != nil {
+		return 0, err
+	}
+	task := strings.Join(fs.Args(), " ")
+	if task == "" {
+		b, err := io.ReadAll(os.Stdin)
+		if err != nil {
+			return 0, err
+		}
+		task = strings.TrimSpace(string(b))
+	}
+	if task == "" {
+		return 0, fmt.Errorf("empty task")
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, *timeout)
+	defer cancel()
+
+	r := &orchestrator.Runner{}
+	// Not dial first: a request with no route must reach a human even when kagent is down.
+	if !factory.Route(factory.Kind(*kind)).Human {
+		c, err := kagent.Dial(ctx, env("KAGENT_MCP_URL", "http://127.0.0.1:8083/mcp"),
+			env("KAGENT_USER", "admin@kagent.dev"), env("KAGENT_NAMESPACE", "kagent"))
+		if err != nil {
+			return 0, err
+		}
+		defer c.Close()
+		r.Agents = c
+	}
+	res := r.Run(ctx, factory.Kind(*kind), task)
+	if err := printJSON(res); err != nil {
+		return 0, err
+	}
+	if res.Outcome == orchestrator.OutcomeEscalated || res.Outcome == orchestrator.OutcomeHuman {
+		return 2, nil
+	}
+	return 0, nil
+}
+
+func mergeCmd(args []string, in io.Reader) (int, error) {
+	fs := flag.NewFlagSet("merge-mode", flag.ContinueOnError)
+	before := fs.Float64("before", 0, "eval score on main")
+	after := fs.Float64("after", 0, "eval score on the PR")
+	if err := fs.Parse(args); err != nil {
+		return 0, err
+	}
+	ev := factory.Eval{Before: *before, After: *after}
+	set := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	// Not -after alone: a missing baseline would default to 0 and auto-merge any score.
+	ev.Ran = set["before"] && set["after"]
+
+	var paths []string
+	sc := bufio.NewScanner(in)
+	for sc.Scan() {
+		if p := strings.TrimSpace(sc.Text()); p != "" {
+			paths = append(paths, p)
+		}
+	}
+	if err := sc.Err(); err != nil {
+		return 0, err
+	}
+	m := factory.Classify(paths, ev)
+	if err := printJSON(m); err != nil {
+		return 0, err
+	}
+	if m.Mode == factory.MergeHuman {
+		return 2, nil
+	}
+	return 0, nil
+}
+
+func printJSON(v any) error {
+	e := json.NewEncoder(os.Stdout)
+	e.SetIndent("", "  ")
+	return e.Encode(v)
+}
+
+func env(k, def string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return def
+}
+
+func kinds() string {
+	var s []string
+	for _, k := range factory.Kinds {
+		s = append(s, string(k))
+	}
+	return strings.Join(s, ", ")
+}

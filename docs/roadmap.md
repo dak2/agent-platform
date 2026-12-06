@@ -15,6 +15,7 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 7 | The egress gateway reaches the host Ollama through `ollama.llm.svc` (host IP behind an EndpointSlice) | Add an EgressPolicy for that origin; else run Ollama in kind |
 | 8 | `qwen3.5:9b` calls tools correctly through kagent's `Ollama` provider (`05` checks it) | Try another tools model, or `provider: OpenAI` with `baseUrl: http://ollama.llm.svc.cluster.local:11434/v1` |
 | 9 | `nvidia_smi_memory_total_bytes` exists in the GPU exporter | Fix the VRAM panel query |
+| 10 | Go orchestrator reaches `127.0.0.1:8083/mcp` (initialize handshake, `invoke_agent` reply has `structuredContent.session_id`) and members end replies with the JSON line ([orchestrator.md](orchestrator.md)) | Adjust `kagent.ParseReply` or step prompts |
 
 ## Phases
 
@@ -26,7 +27,7 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 3 | Home Repo: AGENTS.md in prompts, fix "no tools" prompts, read-only GitHub egress | gemini clones this repo and summarizes it | Proposed |
 | 4 | muse gets GitHub write + GitHub MCP; `main` ruleset | design → push → review → fix → PR, human merges | Proposed |
 | 5 | Self-improvement: inner loop with tests and send-back, outer loop with eval set and merge policy ([self-improvement.md](self-improvement.md)) | A weekly PR improves eval score and auto-merges within policy | Proposed |
-| 6 | Go orchestrator owns loop, merge and routing ([formal-spec.md](formal-spec.md)) | P1–P6 hold in Go property tests | Planned |
+| 6 | Go orchestrator owns loop, merge and routing ([orchestrator.md](orchestrator.md)) | P1–P6 hold in Go property tests; one `build` run on the desktop opens a PR | In progress: built and unit-tested; needs Phase 0 and 4 to run |
 | 7 | Lean spec of P1–P6; generate CODEOWNERS, rulesets, egress from it | `lake build` proves P1–P6; Go passes differential tests; config diff check green | Proposed |
 | 8 | Go public: gitleaks, LICENSE, tested versions in README | Clean scan, works on hardware | Planned |
 | — | Move kagent to Helm + external PostgreSQL | Long-term memory works | Later |

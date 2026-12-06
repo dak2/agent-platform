@@ -97,8 +97,9 @@ conductor default flows:
 Max 6 calls per turn. RemoteMCPServer `timeout: 300s` because calls run one after another.
 The controller MCP has no auth (OSS default); conductor is limited by its tool list and prompt only.
 conductor does not loop yet (no test runs, no send-back); see [self-improvement.md](self-improvement.md).
-Planned: move loop, merge and routing control to a hand-written Go orchestrator; a Lean spec to prove
-its rules comes later ([formal-spec.md](formal-spec.md)).
+The Go orchestrator ([orchestrator.md](orchestrator.md)) runs the inner loop with send-back, routing and the
+merge classifier, calling members via the same `invoke_agent`; a Lean spec to prove its rules comes later
+([formal-spec.md](formal-spec.md)).
 If in-cluster MCP fails, fall back to router only, or a small MCP server that calls the A2A gateway.
 
 Docs: https://kagent.dev/docs/kagent/latest/
@@ -155,6 +156,8 @@ agents/harness.yaml           shared Harness
 agents/agents.yaml            4 member agents
 agents/orchestration.yaml     conductor, router
 bin/kagent-chat               terminal chat CLI (Bash, to be replaced by Go)
+cmd/orchestrator/             Go orchestrator CLI
+internal/                     Go: factory (pure rules), orchestrator (loop driver), kagent (MCP client)
 systemd/                      MCP port-forward service
 docs/                         this documentation
 ```

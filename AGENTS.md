@@ -7,6 +7,7 @@ Instructions for AI agents and developers working on this repo. Read this first.
 Infra config for a multi-agent platform on one Ubuntu desktop: kind + kagent 1.0.1, four cloud agents
 (claude, gemini, muse, grok-bot), one local-LLM agent (scribe), plus conductor and router,
 monitored with OTel + Grafana.
+A Go orchestrator (`cmd/orchestrator`) owns loop, routing and merge decisions.
 Nothing has run on real hardware yet.
 
 ## Read next
@@ -20,6 +21,7 @@ Nothing has run on real hardware yet.
 | Open checks, next phases | [docs/roadmap.md](docs/roadmap.md) |
 | Inner/outer loops, merge policy | [docs/self-improvement.md](docs/self-improvement.md) |
 | Control plane: Go orchestrator, Lean spec | [docs/formal-spec.md](docs/formal-spec.md) |
+| Go orchestrator code, CLI, reply protocol | [docs/orchestrator.md](docs/orchestrator.md) |
 
 ## Rules
 
@@ -27,6 +29,7 @@ Nothing has run on real hardware yet.
   Ignore 0.x material (`kagent.dev/v1alpha2`, `otel.tracing.*`).
 - Check field names against the official docs: https://kagent.dev/docs/kagent/latest/
 - Formats: manifests/values in YAML, setup in numbered idempotent Bash scripts, stateful CLIs in Go.
+- Go: `go test ./...` must pass. Keep `internal/factory` pure (no I/O); it mirrors the planned Lean spec.
 - Never commit secrets. Keys live in `.env` (gitignored) and become Kubernetes Secrets.
 - Keep `:8083/mcp` on `127.0.0.1`; it has no auth.
 - Label claims in docs as Decided / Planned / Proposed / Unverified. Do not call anything
