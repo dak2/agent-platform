@@ -26,7 +26,7 @@ config:
 
 controller:
   metrics:
-    enabled: true            # Prometheus format on :8443 (HTTPS)
+    enabled: true            # Not plain HTTP: served on :8443 (HTTPS)
     serviceMonitor:
       enabled: true
       prometheusServiceAccount:

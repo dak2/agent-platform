@@ -31,7 +31,7 @@ config:
     batch: {}
     # Not delta: Prometheus needs cumulative histograms from signal_to_metrics.
     delta_to_cumulative: {}
-    # From the guide: dedupes GenAI attributes on claude / codex harness spans (no effect on kagent harness).
+    # Not for the kagent harness: from the guide, dedupes GenAI attributes on claude / codex harness spans.
     transform/harness_native_genai:
       error_mode: ignore
       trace_statements:
@@ -70,8 +70,7 @@ config:
               optional: true
             - key: gen_ai.main_agent.id
               optional: true
-        # Added: LLM calls (span name "generate_content <model>")
-        #   → agents_model_call_duration_seconds_{bucket,count,sum}
+        # Added. Not a runtime metric: LLM calls exist only as "generate_content <model>" spans.
         - name: agents.model_call.duration
           description: Duration of one model call, derived from generate_content spans.
           unit: s
@@ -87,8 +86,8 @@ config:
               optional: true
           include_resource_attributes:
             - key: service.name
-        # Added: tool calls (span name "execute_tool <tool>", incl. conductor invoke_agent and router hand-off)
-        #   → agents_tool_call_duration_seconds_*
+        # Added. Not a runtime metric: tool calls exist only as "execute_tool <tool>" spans
+        #   (incl. conductor invoke_agent, router hand-off).
         - name: agents.tool_call.duration
           description: Duration of one tool call, derived from execute_tool spans.
           unit: s

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: docs/operations.md (Talk to agents). Needs kagent MCP on 127.0.0.1:8083 (scripts/08).
+# Not documented here: usage is in docs/operations.md (Talk to agents); needs kagent MCP on 127.0.0.1:8083 (scripts/08).
 # Not final: interim Bash until the Go CLI replaces it.
 # Not custom MCP args: follows kagent "Use agents from an MCP client" (https://kagent.dev/docs/kagent/latest/).
 set -euo pipefail

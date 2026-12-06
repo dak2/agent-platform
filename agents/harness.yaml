@@ -9,6 +9,6 @@ spec:
   kagent: {}
   substrate:
     workerPoolRef:
-      name: kagent-default          # created by kagent install
+      name: kagent-default          # Not our own WorkerPool: reuse the one kagent install creates
     snapshotPolicy:
-      location: s3://ate-snapshots/kagent/   # bucket in the bundled Agent Substrate object store
+      location: s3://ate-snapshots/kagent/   # Not AWS S3: bucket in the bundled Agent Substrate object store

@@ -18,7 +18,7 @@ grafana:
     nodePort: 30300          # → http://localhost:3000
   sidecar:
     dashboards:
-      enabled: true          # imports ConfigMaps labeled grafana_dashboard=1
+      enabled: true
       label: grafana_dashboard
       labelValue: "1"
       searchNamespace: ALL
