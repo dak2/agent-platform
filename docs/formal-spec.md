@@ -1,6 +1,7 @@
 # Control plane: Go orchestrator and Lean spec
 
-Status: Go orchestrator **Planned**; Lean spec **Proposed** (later). Nothing is built.
+Status: Go orchestrator **Decided** (P1, P2, P4, P6 and the call side of P5; see [orchestrator.md](orchestrator.md));
+Lean spec **Proposed** (later).
 
 The factory is built in hand-written Go first. The deterministic rules below are then specified
 and proven in Lean 4, and the Go code is tested against that spec.
@@ -46,7 +47,7 @@ Go is written by hand now. Lean does not generate it.
 
 | Piece | Role | Status |
 |---|---|---|
-| Go orchestrator | Implements P1–P6 directly; property tests check them | Planned |
+| Go orchestrator | Implements P1–P6 directly; property tests check them | Decided (P3 follows from P2; P5 push rights stay with egress) |
 | Lean spec (`spec/`) | Proves P1–P6 on a model of the same state machine | Proposed |
 | Differential tests | Same inputs to Go and the Lean model; outputs must match | Proposed, once the spec exists |
 | golemma | Go calls Lean (planned Go Lean client, LSP-based like rblean). Can run the Lean model as the test oracle | Separate project |
@@ -73,7 +74,8 @@ spec/                  Lean 4 + Lake project
   Factory/Perms.lean   agents, permissions, hand-off, P5
   Factory/Route.lean   routing, P6
   Factory/Gen.lean     emits CODEOWNERS, rulesets, egress YAML
-cmd/orchestrator/      Go orchestrator (hand-written)
+cmd/orchestrator/      Go orchestrator CLI (built)
+internal/factory/      pure rules, one file per Factory/*.lean module (built)
 ```
 
 `spec/` is human-merge only.
