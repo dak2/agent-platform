@@ -10,15 +10,17 @@ Ubuntu desktop (Docker, RTX 5070 Ti 12GB)
 ├─ kind cluster "agents" (kindest/node:v1.37.0, 1 node)
 │  ├─ ate-system : Agent Substrate (gVisor sandboxes, RustFS, atelet, egress gateway)
 │  ├─ kagent     : controller, UI, dev PostgreSQL
-│  │   ├─ ModelConfig  claude / gemini / grok / muse
+│  │   ├─ ModelConfig  claude / gemini / grok / muse / local
 │  │   ├─ Harness      kagent-native (shared runtime)
-│  │   ├─ Agent        claude / gemini / grok-bot / muse
+│  │   ├─ Agent        claude / gemini / grok-bot / muse / scribe
 │  │   └─ Agent        conductor (call and merge) / router (hand-off)
-│  └─ telemetry  : OTel Collector → Tempo (traces) / Loki (logs) / Prometheus (metrics) → Grafana
+│  ├─ telemetry  : OTel Collector → Tempo (traces) / Loki (logs) / Prometheus (metrics) → Grafana
+│  └─ llm        : Service ollama → EndpointSlice → host Ollama
 └─ host
    ├─ kubectl port-forward of controller MCP → 127.0.0.1:8083 (systemd user service)
    ├─ kagent-chat CLI
-   └─ Ollama (Planned, for scribe)
+   ├─ Ollama on the GPU, bound to the kind gateway IP :11434 (Unverified)
+   └─ nvidia_gpu_exporter :9835, scraped by Prometheus (Unverified)
 ```
 
 kagent 1.0 needs Kubernetes 1.37+ and kind v0.32+. API group is `api.kagent.dev/v1alpha3`;
@@ -32,7 +34,7 @@ kagent 1.0 needs Kubernetes 1.37+ and kind v0.32+. API group is `api.kagent.dev/
 | gemini | `gemini-3.8-flash` | `Gemini` | Research: long docs, logs, diffs, comparisons |
 | muse | `muse-spark-1.3` | `OpenAI` + `baseUrl: https://api.meta.ai/v1` | Implementation: code, tests, patches |
 | grok-bot | `grok-4.7` | `OpenAI` + `baseUrl: https://api.x.ai/v1` | Critic: bugs, edge cases, security, alternatives |
-| scribe (Planned) | `qwen3.5:9b` on host Ollama | `Ollama` | Cheap text work: docs, commit/PR text, conversion, translation |
+| scribe (Unverified) | `qwen3.5:9b` on host Ollama | `Ollama` | Cheap text work: docs, commit/PR text, conversion, translation |
 
 xAI and Meta are not kagent providers, so they use the OpenAI-compatible client.
 All agents share the `kagent-native` Harness. Grok's web/X search is a server-side xAI tool and
@@ -43,13 +45,37 @@ Built-in tools: kagent-harness agents already have `bash`, `read_file`, `write_f
 that is wrong and will be fixed with the Home Repo work. Without egress or credentials the tools
 only reach the sandbox.
 
+## Local LLM: scribe (Unverified)
+
+scribe runs on the host GPU (RTX 5070 Ti, 12GB), not in kind. It is free and offline but slower and
+weaker than the cloud agents, so it refuses design, non-trivial code, debugging and security work
+with `Not for scribe: <reason>. Suggest: <member>`.
+
+```
+Actor → egress gateway → ollama.llm.svc.cluster.local:11434 → EndpointSlice → kind gateway IP (e.g. 172.18.0.1):11434 → Ollama
+```
+
+| Choice | Picked | Not picked |
+|---|---|---|
+| Server | Ollama on the host (systemd) | vLLM: needs more KV-cache headroom than 12GB. llama.cpp server: manual GGUF handling. Ollama in kind: needs GPU passthrough into kind |
+| Model | `qwen3.5:9b` (~6.6GB, tools + thinking, multilingual incl. Japanese) | 27B-class: does not fit 12GB with a useful context |
+| Context | `num_ctx` 32768 (65536 if VRAM ≥ 15GB), KV cache q8_0, flash attention | Ollama default 4096: tool definitions and history overflow it |
+| Address | Selector-less Service + EndpointSlice | Host IP in an EgressPolicy: origins reject IP addresses |
+| Bind | kind gateway IP only | `0.0.0.0`: Ollama has no auth |
+
+kagent adds the ModelConfig endpoint to the agent's egress allowlist, so no EgressPolicy is needed.
+`scripts/09-local-llm.sh` sets it up; `.env` holds `LOCAL_LLM_MODEL`, `LOCAL_LLM_NUM_CTX`, `LOCAL_LLM_GPU_EXPORTER`.
+
+Docs: https://kagent.dev/docs/kagent/latest/setup/model-providers/ollama/ ,
+https://kagent.dev/docs/kagent/latest/agents/egress-policies/ , https://docs.ollama.com/faq
+
 ## Orchestration (Decided)
 
 ```
        conductor (claude)                    router (claude)
   calls members, merges results         hands the conversation to one member
    │ invoke_agent via controller MCP       │ subAgent (official)
- claude gemini grok-bot muse            gemini grok-bot muse
+ claude gemini grok-bot muse scribe     gemini grok-bot muse scribe
 ```
 
 | | conductor | router |
@@ -65,6 +91,8 @@ conductor default flows:
 - Review: claude and grok-bot in parallel → conductor dedupes
 - Incident: gemini triages logs → muse fixes (claude if it is a design issue)
 - Compare options: gemini compares → claude recommends → grok-bot argues back
+- Docs for a change: scribe drafts → claude checks facts if it matters
+- Simple text work: scribe alone (preferred over cloud members because it is free)
 
 Max 6 calls per turn. RemoteMCPServer `timeout: 300s` because calls run one after another.
 The controller MCP has no auth (OSS default); conductor is limited by its tool list and prompt only.
@@ -81,7 +109,8 @@ Docs: https://kagent.dev/docs/kagent/latest/
 - Collector `signal_to_metrics` builds `gen_ai_invoke_agent_duration_seconds` (official config).
   Two extra metrics, `agents_model_call_duration_seconds` and `agents_tool_call_duration_seconds`,
   are added on top (**Unverified**: they use `IsMatch(span.name, ...)`; drop them if the Collector rejects them).
-- Grafana dashboard "Agents Overview" is provisioned from a ConfigMap.
+- Grafana dashboard "Agents Overview" is provisioned from a ConfigMap. Its "Local LLM (GPU)" row reads
+  `nvidia_smi_*` from the host exporter via a Prometheus `ScrapeConfig` (**Unverified**).
 - Substrate trace sampling is 1.0. Lower it if traffic grows.
 - Prompts and replies are not in traces (`captureContent: false`), but tool arguments and results
   always are, including member replies seen by conductor.
@@ -116,10 +145,12 @@ It sends `X-User-Id: admin@kagent.dev` by default (same as kagent CLI and UI).
 .env.example                  API keys, Grafana password, pinned versions
 kind-config.yaml              kind cluster, ports 3000/9090 on 127.0.0.1
 scripts/00..08                prereqs → cluster → observability → kagent → agents → smoke test → open → remote → terminal
+scripts/09-local-llm.sh       host Ollama + GPU exporter for scribe (optional)
 scripts/lib.sh                shared helpers, loads .env
 observability/                Tempo, Loki, kube-prometheus-stack, OTel Collector values, dashboards
 kagent/telemetry-values.yaml  kagent → OTel
-agents/modelconfigs.yaml      4 ModelConfigs
+agents/modelconfigs.yaml      4 cloud ModelConfigs
+agents/local-llm.yaml         scribe: Service llm/ollama, ModelConfig local, agent
 agents/harness.yaml           shared Harness
 agents/agents.yaml            4 member agents
 agents/orchestration.yaml     conductor, router

@@ -14,6 +14,7 @@ OpenTelemetry and Grafana.
 | gemini | Google `gemini-3.8-flash` | Research |
 | muse | Meta `muse-spark-1.3` | Implementation |
 | grok-bot | xAI `grok-4.7` | Critic |
+| scribe | `qwen3.5:9b` on host Ollama (GPU) | Cheap text work: docs, commit/PR text, conversion |
 | conductor | claude | Calls members and merges their answers |
 | router | claude | Hands the conversation to the right member |
 
@@ -28,6 +29,7 @@ cp .env.example .env && $EDITOR .env
 ./scripts/02-observability.sh
 ./scripts/03-kagent.sh
 ./scripts/04-agents.sh
+./scripts/09-local-llm.sh     # optional: Ollama on the host GPU for scribe (uses sudo)
 ./scripts/05-smoke-test.sh
 ./scripts/06-open.sh          # Grafana: http://localhost:3000/d/agents-overview
 ```
