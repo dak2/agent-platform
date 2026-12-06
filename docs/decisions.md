@@ -1,0 +1,28 @@
+# Decision log
+
+Newest last. Add a row when a decision is made; do not rewrite old rows, supersede them.
+Status: **Decided**, **Planned** (decided, not built), **Proposed** (open), **Superseded**.
+
+| # | Date | Decision | Why | Status |
+|---|---|---|---|---|
+| 1 | 2026-12-05 | kind, 1 node, `kindest/node:v1.37.0` | kagent 1.0 needs k8s 1.37+; one desktop | Decided |
+| 2 | 2026-12-05 | kagent 1.0.1 via CLI install | Fastest path to evaluate. Move to Helm + external PostgreSQL 15+ for daily use (dev DB lacks pgvector, no long-term memory) | Decided |
+| 3 | 2026-12-05 | One shared Harness `kagent-native` | Standard Go runtime in gVisor; own Harness kept for later memory/compaction settings | Decided |
+| 4 | 2026-12-05 | 4 agents on 4 vendors; xAI and Meta via OpenAI-compatible `baseUrl` | Different models catch different mistakes; xAI/Meta are not kagent providers | Decided |
+| 5 | 2026-12-05 | OTel Collector → Tempo / Loki / Prometheus → Grafana, official chart versions | Matches kagent's official OTel stack guide | Decided |
+| 6 | 2026-12-05 | Grafana/Prometheus on `127.0.0.1` via kind port mappings | No port-forward, survives reboot, not on LAN | Decided |
+| 7 | 2026-12-05 | Remote viewing via `tailscale serve` | HTTPS, tailnet only, no router ports | Decided |
+| 8 | 2026-12-05 | Two orchestrators: conductor (call and merge) and router (hand-off) | router is official; conductor merges results but in-cluster MCP use is undocumented | Decided |
+| 9 | 2026-12-05 | Terminal access through controller MCP on `127.0.0.1:8083` | Rex and Orca just run CLIs in panes; MCP has no auth, so localhost only | Decided |
+| 10 | 2026-12-06 | Config checked against kagent 1.0.1 docs; fixed Collector, dashboards, `invoke_agent` args, Harness image | See [roadmap.md](roadmap.md) for what remains unverified | Decided |
+| 11 | 2026-12-06 | Roles: claude=design/review, gemini=research, muse=implementation, grok-bot=critic | Follows the dev flow. muse 1.3 is coding-tuned; grok's live search is unavailable through OpenAI-compatible mode | Decided |
+| 12 | 2026-12-06 | Manifests and values stay YAML; setup stays Bash | Native formats for k8s/Helm; numbered scripts are easy to read and re-run | Decided |
+| 13 | 2026-12-06 | Rewrite `kagent-chat` in Go | Needs session management and streaming; Bash + curl cannot stream cleanly | Planned |
+| 14 | 2026-12-06 | Custom MCP servers, if needed, in Go or Python | Official SDKs exist for both | Planned |
+| 15 | 2026-12-06 | 5th agent `scribe` on host Ollama (`qwen3.5:9b`, 32K context for 12GB VRAM) | Simple text work for free and offline. Draft branch `claude/project-thread-yd07uf`; resumed after docs | Planned |
+| 16 | 2026-12-06 | Home Repo pattern: separate repo for AGENTS.md/skills, GitHub as hand-off bus, per-agent egress | Actors take no volumes; least privilege via egress and credentials | Proposed |
+| 17 | 2026-12-06 | Repo stays private until it runs on the desktop, then public | Avoid publishing unverified setup | Decided |
+| 18 | 2026-12-06 | Docs in English under `docs/`, `AGENTS.md` as the entry for agents; `CONTEXT.md` and `REVIEW.md` removed | Developer- and AI-friendly; one topic per file | Decided |
+| 19 | 2026-12-06 | Inner/outer self-improvement loops; auto-merge only low-risk, eval-judged changes, human merge for roles, permissions, eval set, models, infra and the policy itself | Self-improve without letting the loop widen its own power or game its metric. See [self-improvement.md](self-improvement.md) | Proposed |
+| 20 | 2026-12-06 | Control moves from the conductor prompt to a hand-written Go orchestrator | Prompts cannot enforce rules; code can. See [formal-spec.md](formal-spec.md) | Planned |
+| 21 | 2026-12-06 | Prove the orchestrator's rules in Lean later; test Go against the Lean model | Proofs cover the deterministic part. Lean-to-Go generation is a separate future library, not golemma (Go calls Lean) | Proposed |

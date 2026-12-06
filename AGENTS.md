@@ -1,0 +1,40 @@
+# AGENTS.md
+
+Instructions for AI agents and developers working on this repo. Read this first.
+
+## What this is
+
+Infra config for a multi-agent platform on one Ubuntu desktop: kind + kagent 1.0.1, four agents
+(claude, gemini, muse, grok-bot) plus conductor and router, monitored with OTel + Grafana.
+Nothing has run on real hardware yet.
+
+## Read next
+
+| Need | File |
+|---|---|
+| Why it is built this way | [docs/philosophy.md](docs/philosophy.md) |
+| Components, agents, data flow | [docs/architecture.md](docs/architecture.md) |
+| Setup, usage, troubleshooting | [docs/operations.md](docs/operations.md) |
+| Past decisions | [docs/decisions.md](docs/decisions.md) |
+| Open checks, next phases | [docs/roadmap.md](docs/roadmap.md) |
+| Inner/outer loops, merge policy | [docs/self-improvement.md](docs/self-improvement.md) |
+| Control plane: Go orchestrator, Lean spec | [docs/formal-spec.md](docs/formal-spec.md) |
+
+## Rules
+
+- kagent is **1.0.1**, API `api.kagent.dev/v1alpha3`, Helm keys `config.telemetry.*`.
+  Ignore 0.x material (`kagent.dev/v1alpha2`, `otel.tracing.*`).
+- Check field names against the official docs: https://kagent.dev/docs/kagent/latest/
+- Formats: manifests/values in YAML, setup in numbered idempotent Bash scripts, stateful CLIs in Go.
+- Never commit secrets. Keys live in `.env` (gitignored) and become Kubernetes Secrets.
+- Keep `:8083/mcp` on `127.0.0.1`; it has no auth.
+- Label claims in docs as Decided / Planned / Proposed / Unverified. Do not call anything
+  "working" until it ran on the desktop.
+- Record decisions as a new row in `docs/decisions.md`; move finished checks out of `docs/roadmap.md`.
+
+## Writing
+
+- English, short. One topic per file.
+- Code comments only say why not: `# Not X: reason`.
+- Commits: one meaningful commit per PR; message states why and links official docs.
+- PRs: brief Why and What. No step numbers like "1/5" in titles or branches.

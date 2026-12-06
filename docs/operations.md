@@ -1,0 +1,75 @@
+# Operations
+
+All steps are **Unverified** on real hardware until the first run on the desktop.
+
+## Setup
+
+```bash
+cp .env.example .env && $EDITOR .env   # API keys, Grafana password
+./scripts/00-prereqs.sh                # docker, kind, kubectl, helm, jq, kagent CLI 1.0.1, inotify limits
+./scripts/01-cluster.sh                # kind cluster (k8s 1.37)
+./scripts/02-observability.sh          # Tempo, Loki, kube-prometheus-stack, OTel Collector
+./scripts/03-kagent.sh                 # kagent 1.0.1 + Agent Substrate, wired to OTel
+./scripts/04-agents.sh                 # Secrets, ModelConfigs, Harness, agents, conductor, router
+./scripts/05-smoke-test.sh             # one round trip per agent
+./scripts/06-open.sh                   # open Grafana
+./scripts/07-remote-access.sh          # Tailscale serve for other devices (optional)
+./scripts/08-terminal-access.sh        # MCP port-forward service, kagent-chat, Claude Code MCP (optional)
+```
+
+Scripts are idempotent. After a reboot: `docker start agents-control-plane`.
+
+Gotchas:
+
+- Pin the kagent CLI to 1.0.1; other releases lack session commands.
+- `kagent install` defaults to OpenAI; `03` passes `--provider Anthropic`.
+- A Session freezes its config at creation. After changing a ModelConfig, telemetry or AgentTemplate,
+  start a new Session (`kagent-chat <agent> --new`).
+
+## Talk to agents
+
+```bash
+kagent-chat                    # router, resumes the last session
+kagent-chat conductor          # another agent
+kagent-chat router --new       # new session
+echo "question" | kagent-chat router   # one shot, for scripts and other agents
+```
+
+From Claude Code (after `08`): ask it to use the `kagent` MCP server.
+From Rex or Orca: SSH or Tailscale into the desktop, run the same commands in a pane.
+
+## Dashboards
+
+| Page | URL |
+|---|---|
+| Grafana | http://localhost:3000/d/agents-overview (`admin` / `GRAFANA_ADMIN_PASSWORD`) |
+| Prometheus | http://localhost:9090 |
+| kagent UI | `kagent dashboard` |
+| Remote | `https://<desktop>.<tailnet>.ts.net/d/agents-overview`, `:9090` for Prometheus |
+
+Alternatives to Tailscale: LAN-only (`listenAddress: 0.0.0.0` + ufw, unencrypted) or
+Cloudflare Tunnel + Access (auth required).
+
+## Grafana Explore
+
+- Tempo: `{ resource.service.name = "conductor" }`. Each agent is its own service.
+  Span names: `invoke_agent <agent>` (hyphen → `_`), `generate_content <model>`, `execute_tool <tool>`.
+- Loki: `{service_name="ateapi"} | ate_actor_name="session-<id>"` for Actor state,
+  `{service_name="agentgateway"}` for router access logs.
+- Prometheus:
+  - `kagent_*` controller
+  - `gen_ai_invoke_agent_duration_seconds_*` agent latency, e.g.
+    `histogram_quantile(0.95, sum by (le, gen_ai_agent_name) (rate(gen_ai_invoke_agent_duration_seconds_bucket[5m])))`
+  - `agents_model_call_duration_seconds_*`, `agents_tool_call_duration_seconds_*` (added by this repo)
+  - `ate_*` Substrate (pushed every 60s)
+
+Empty panels: check `gen_ai_invoke_agent_duration_seconds_count` exists and the Session was created
+after telemetry was enabled.
+
+## Troubleshooting orchestration
+
+- `kubectl -n kagent describe agent/conductor` for MCP connection or tool name errors.
+- `kubectl -n kagent get remotemcpserver kagent-agents -o yaml` for discovered tools.
+- Egress denials (403):
+  `kubectl logs -n ate-system deploy/atenet-egress -c agentgateway --tail=100 | grep kagent-controller`
+- Still failing: use router only, or add an MCP server that calls the A2A gateway.
