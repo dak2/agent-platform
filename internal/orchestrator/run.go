@@ -13,10 +13,11 @@ type Invoker interface {
 }
 
 type Record struct {
-	Step  string `json:"step"`
-	Agent string `json:"agent"`
-	Event string `json:"event"`
-	Error string `json:"error,omitempty"`
+	Step  string   `json:"step"`
+	Agent string   `json:"agent"`
+	Event string   `json:"event"`
+	Error string   `json:"error,omitempty"`
+	Notes []string `json:"notes,omitempty"`
 }
 
 type Result struct {
@@ -106,6 +107,7 @@ func (s *run) step(ctx context.Context, st factory.Step) factory.Event {
 	}
 	text, err := s.call(ctx, a, msg)
 	e := factory.EvFailed
+	var notes []string
 	if err == nil {
 		switch st {
 		case factory.StepDesign:
@@ -118,12 +120,13 @@ func (s *run) step(ctx context.Context, st factory.Step) factory.Event {
 			s.work = text
 			if e == factory.EvTestsFailed {
 				s.findings = []string{"tests: " + sum}
+				notes = []string{sum}
 			}
 		case factory.StepOpenPR:
 			e, s.pr = prEvent(text)
 		}
 	}
-	s.note(st, a, e, err)
+	s.note(st, a, e, err, notes)
 	return e
 }
 
@@ -135,7 +138,7 @@ func (s *run) review(ctx context.Context) factory.Event {
 		if err == nil {
 			e, f = reviewEvent(text)
 		}
-		s.note(factory.StepReview, a, e, err)
+		s.note(factory.StepReview, a, e, err, f)
 		if e == factory.EvFailed {
 			return e
 		}
@@ -160,8 +163,8 @@ func (s *run) call(ctx context.Context, a factory.Agent, msg string) (string, er
 	return rep.Text, nil
 }
 
-func (s *run) note(st factory.Step, a factory.Agent, e factory.Event, err error) {
-	r := Record{Step: st.String(), Agent: string(a), Event: e.String()}
+func (s *run) note(st factory.Step, a factory.Agent, e factory.Event, err error, notes []string) {
+	r := Record{Step: st.String(), Agent: string(a), Event: e.String(), Notes: notes}
 	if err != nil {
 		r.Error = err.Error()
 	}

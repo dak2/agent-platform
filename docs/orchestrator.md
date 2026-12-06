@@ -9,6 +9,8 @@ Rules and properties: [formal-spec.md](formal-spec.md). Loops and merge policy: 
 |---|---|---|
 | `internal/factory` | Decision rules as pure functions. One file per planned Lean module | None |
 | `internal/orchestrator` | Drives `factory` with agent calls; prompts and reply parsing | Via `Invoker` interface |
+| `internal/harness` | Harness loop: GitHub harvest, clustering, proposal task, eval files. See [harness-loop.md](harness-loop.md) | HTTP, files |
+| `internal/ledger` | JSONL signal ledger | File |
 | `internal/kagent` | Controller MCP client: `invoke_agent`, `X-User-Id` header. Reused by the Go `kagent-chat` later | HTTP |
 | `cmd/orchestrator` | CLI | stdin/stdout |
 
@@ -17,6 +19,7 @@ Rules and properties: [formal-spec.md](formal-spec.md). Loops and merge policy: 
 | `loop.go` | `Next(Loop, Event) Loop` | P1 | `Factory/Loop.lean` |
 | `merge.go` | `Classify(paths, Eval) Merge` | P2, P4 | `Factory/Merge.lean` |
 | `route.go` | `Route(Kind) Target`, `StepAgent(Step)` | P6, P5 (call side) | `Factory/Route.lean`, `Factory/Perms.lean` |
+| `harness.go` | `Gate(GateInput) Merge`, `Regressed` | P2, P4 (per task) | `Factory/Merge.lean` |
 
 Keep `factory` free of I/O and time, so it can be differential-tested against the Lean model.
 
@@ -72,6 +75,7 @@ go build -o bin/orchestrator ./cmd/orchestrator   # needs Go 1.25+
 bin/orchestrator run -kind build "add a --json flag to kagent-chat"
 git diff --name-only origin/main... | bin/orchestrator merge-mode -before 0.82 -after 0.85
 go test ./...
+bin/orchestrator propose -dry-run                  # harness loop; see harness-loop.md
 ```
 
 Output is JSON on stdout. Exit: 0 answered / pr-opened / auto, 2 escalated / human, 1 error.

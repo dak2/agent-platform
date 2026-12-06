@@ -1,0 +1,12 @@
+# Not weekly: hourly lets a fix land soon after a failure repeats. flock in the script stops overlap,
+# and the eval cache keeps an idle pass free of model calls.
+[Unit]
+Description=Run the Harness Optimization Loop hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

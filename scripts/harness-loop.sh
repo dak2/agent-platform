@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# Not a GitHub Actions workflow: eval needs the desktop cluster, which hosted runners cannot reach.
+# Not merging without eval/run: no eval means every PR waits for a human (fail closed).
+source "$(dirname "$0")/lib.sh"
+need git; need gh; need jq; need go
+
+: "${FACTORY_BOT:?muse GitHub login}" "${FACTORY_HUMANS:?comma-separated human logins}"
+REPO="${GITHUB_REPOSITORY:-dak2/agent-platform}"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/agent-platform"
+WORK="$STATE/harness"
+ORCH="$ROOT/bin/orchestrator"
+mkdir -p "$WORK"
+export GITHUB_TOKEN="${GITHUB_TOKEN:-$(gh auth token)}"
+
+exec 9>"$WORK/lock"
+# Not wait: a second pass would eval and merge the same PRs twice.
+flock -n 9 || { echo "harness loop already running"; exit 0; }
+
+checkout() { # ref dir
+  rm -rf "$2"; git -C "$ROOT" worktree prune
+  git -C "$ROOT" worktree add -q --detach "$2" "$1"
+}
+
+git -C "$ROOT" fetch -q origin main
+checkout origin/main "$WORK/main"
+# Not the local checkout: Gate lives in protected internal/factory, so judge with main's copy, like eval/run.
+(cd "$WORK/main" && go build -o "$ORCH" ./cmd/orchestrator)
+
+log "harvest human interventions"
+"$ORCH" harvest -repo "$REPO"
+
+log "propose fixes for recurring failures"
+"$ORCH" propose || echo "!! propose failed; continuing with open PRs"
+
+run_eval() { # dir out sha
+  local c="$WORK/cache/$JUDGE_ID-$3.json"
+  # Not re-run a seen SHA: passes run hourly, and each eval costs model calls.
+  if [[ ! -s "$c" ]]; then
+    # Not the PR's eval/run: a PR could rewrite its own judge. Always run the copy taken from main.
+    # Not inherit stdin: it is the PR list, and a judge reading stdin would swallow the remaining PRs.
+    "$WORK/judge/run" "$1" >"$c.tmp" </dev/null || return 1
+    mv "$c.tmp" "$c"
+  fi
+  cp "$c" "$2"
+}
+
+cached() { [[ -s "$WORK/cache/$JUDGE_ID-$1.json" ]]; }
+
+status() { # sha state description
+  gh api -X POST "repos/$REPO/statuses/$1" -f state="$2" -f context=eval -f description="$3" >/dev/null
+}
+
+rm -rf "$WORK/judge"
+if [[ ! -x "$WORK/main/eval/run" ]]; then
+  echo "no eval/run on main: auto-merge disabled, PRs wait for a human"; exit 0
+fi
+cp -r "$WORK/main/eval" "$WORK/judge"
+# Not the SHA alone: a new eval set on main must re-judge every PR.
+JUDGE_ID="$(git -C "$WORK/main" rev-parse HEAD:eval)"
+mkdir -p "$WORK/cache"
+run_eval "$WORK/main" "$WORK/main.json" "$(git -C "$WORK/main" rev-parse HEAD)"
+
+prs="$(gh api "repos/$REPO/pulls?state=open&per_page=100" \
+  --jq ".[] | select(.user.login == \"$FACTORY_BOT\") | \"\(.number) \(.head.sha) \(.html_url)\"")"
+while read -r num sha url; do
+  [[ -n "${num:-}" ]] || continue
+  log "PR #$num"
+  git -C "$ROOT" fetch -q origin "pull/$num/head"
+  checkout "$sha" "$WORK/pr"
+  base="$(git -C "$ROOT" merge-base origin/main "$sha")"
+  # Not rename detection: a rename lists only its new path and would hide a deleted protected file.
+  git -C "$ROOT" diff --no-renames --name-only "$base" "$sha" >"$WORK/paths"
+  lines="$(git -C "$ROOT" diff --no-renames --numstat "$base" "$sha" | awk '{a+=$1+$2} END {print a+0}')"
+
+  seen=false; cached "$sha" && seen=true
+  if ! run_eval "$WORK/pr" "$WORK/pr.json" "$sha"; then
+    status "$sha" error "eval failed to run"; continue
+  fi
+  # Not re-post on a cache hit: one status per SHA, not one per pass.
+  if "$ORCH" watch -before "$WORK/main.json" -after "$WORK/pr.json" >"$WORK/verdict.json"; then
+    $seen || status "$sha" success "$(jq -r '"score \(.before) -> \(.after)"' "$WORK/verdict.json")"
+  else
+    $seen || status "$sha" failure "$(jq -r '"regressed: \(.regressions | join(","))"' "$WORK/verdict.json" | cut -c1-140)"
+    continue
+  fi
+
+  if ! "$ORCH" gate -before "$WORK/main.json" -after "$WORK/pr.json" -lines "$lines" <"$WORK/paths"; then
+    continue # Not merged here: Gate said human, so CODEOWNERS review decides.
+  fi
+  # Not merge without sha: a push after eval would merge code nobody evaluated.
+  gh api -X PUT "repos/$REPO/pulls/$num/merge" -f merge_method=squash -f sha="$sha" >/dev/null || continue
+  "$ORCH" record -kind auto-merge -ref "$url" <"$WORK/paths"
+
+  log "watch PR #$num on main"
+  git -C "$ROOT" fetch -q origin main
+  checkout origin/main "$WORK/main"
+  run_eval "$WORK/main" "$WORK/after.json" "$(git -C "$WORK/main" rev-parse HEAD)" || { echo "!! post-merge eval failed; check by hand"; exit 1; }
+  if "$ORCH" watch -before "$WORK/main.json" -after "$WORK/after.json"; then
+    cp "$WORK/after.json" "$WORK/main.json"; continue
+  fi
+
+  log "revert PR #$num"
+  merged="$(gh api "repos/$REPO/pulls/$num" --jq .merge_commit_sha)"
+  br="harness/revert-$num"
+  checkout origin/main "$WORK/revert"
+  git -C "$WORK/revert" switch -q -c "$br"
+  git -C "$WORK/revert" revert --no-edit "$merged"
+  git -C "$WORK/revert" push -q origin "$br"
+  rurl="$(gh api -X POST "repos/$REPO/pulls" -f title="Revert PR #$num: eval regressed after merge" \
+    -f head="$br" -f base=main -f body="Post-merge eval regressed. Reverting $url." --jq .html_url)"
+  rnum="${rurl##*/}"
+  rsha="$(git -C "$WORK/revert" rev-parse HEAD)"
+  status "$rsha" success "revert of regressed auto-merge"
+  "$ORCH" record -kind watch-revert -ref "$url" <"$WORK/paths"
+  if ! gh api -X PUT "repos/$REPO/pulls/$rnum/merge" -f merge_method=squash -f sha="$rsha" >/dev/null; then
+    # Not continue: later PRs would merge onto a main that still has the regression.
+    echo "!! revert PR needs a human: $rurl"; exit 1
+  fi
+  git -C "$ROOT" fetch -q origin main
+done <<<"$prs"
+
+git -C "$ROOT" worktree prune
