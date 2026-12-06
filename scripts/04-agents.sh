@@ -14,6 +14,9 @@ kubectl -n kagent create secret generic llm-keys \
   --from-literal=META_MODEL_API_KEY="$META_MODEL_API_KEY" \
   --dry-run=client -o yaml | kubectl apply -f -
 
+# Not after the agents: AgentTemplates read their systemPromptFrom key from it.
+apply_prompts
+
 log "Applying ModelConfig / Harness / Agent"
 kubectl apply -f "$ROOT/agents/modelconfigs.yaml"
 kubectl apply -f "$ROOT/agents/harness.yaml"

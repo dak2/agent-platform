@@ -1,8 +1,8 @@
 # Harness Optimization Loop
 
 Status: **Planned**. Code is in the repo and unit-tested in a VM; the script ran end to end
-against a local git remote and a fake `gh`. **Unverified** on the desktop: needs `eval/run`,
-`prompts/<agent>.md` and a GitHub token with merge rights.
+against a local git remote and a fake `gh`. **Unverified** on the desktop: needs `eval/run`
+and a GitHub token with merge rights.
 
 The outer loop of [self-improvement.md](self-improvement.md), automated. It turns what went wrong
 in every inner loop, and every time a human had to step in, into PRs that change the harness:
@@ -92,7 +92,8 @@ the merge policy, the Lean spec. The loop still proposes them; a human merges.
 | Item | Status |
 |---|---|
 | `eval/run` and the task set, including canaries | Proposed (human-owned) |
-| Split prompts into `prompts/<agent>.md` so prompt PRs can auto-merge | Planned |
+| Split prompts into `prompts/<agent>.md` so prompt PRs can auto-merge | Done |
+| Apply merged prompts to the cluster (`apply_prompts`) after an auto-merge | Planned |
 | Holdout tasks the agents cannot read (outside their egress) | Proposed |
 | Ledger to Loki via the Collector `filelog` receiver; panel per cluster | Proposed |
 | Signals from Tempo error spans (attributes unverified, roadmap check 3) | Proposed |
