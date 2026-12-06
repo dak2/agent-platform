@@ -51,3 +51,7 @@ echo "question" | kagent-chat conductor
 - [docs/roadmap.md](docs/roadmap.md): unverified checks and next phases
 - [docs/self-improvement.md](docs/self-improvement.md): inner/outer loops and merge policy
 - [docs/formal-spec.md](docs/formal-spec.md): Go orchestrator rules, later proven in Lean
+
+## License
+
+MIT. See [LICENSE](LICENSE).
