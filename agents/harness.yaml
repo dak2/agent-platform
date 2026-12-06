@@ -1,12 +1,5 @@
-# 4 体＋連携役で共有する実行環境（kagent ネイティブランタイム = Go ADK, gVisor サンドボックス）
-# フィールドは kagent 1.0.1 の API リファレンス（HarnessSpec）どおり。
-#
-# 以前は spec.workload.image に digest を固定していたが、公式 "Your first agent" の digest
-# （d3b1151d…）と一致していなかった。workload は「リリース同梱イメージの上書き」用の任意項目なので外し、
-# kagent のバージョンに合ったイメージを自動で使わせる。
-#
-# 補足: `kagent install` は同等の Harness `kagent-default` を最初から作る。
-# 後で memory / compaction を足すときのために自前の Harness を残している。
+# Not spec.workload.image: it only overrides the release image, and a pinned digest drifted from the docs.
+# Not kagent-default (created by `kagent install`): our own Harness leaves room for memory / compaction.
 apiVersion: api.kagent.dev/v1alpha3
 kind: Harness
 metadata:
@@ -16,6 +9,6 @@ spec:
   kagent: {}
   substrate:
     workerPoolRef:
-      name: kagent-default          # kagent install が作る WorkerPool
+      name: kagent-default          # created by kagent install
     snapshotPolicy:
-      location: s3://ate-snapshots/kagent/   # Agent Substrate 同梱オブジェクトストアのバケット
+      location: s3://ate-snapshots/kagent/   # bucket in the bundled Agent Substrate object store

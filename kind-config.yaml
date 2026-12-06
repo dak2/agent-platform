@@ -3,8 +3,7 @@ apiVersion: kind.x-k8s.io/v1alpha4
 name: agents
 nodes:
   - role: control-plane
-    # ブラウザから port-forward なしで開けるように、NodePort をホストの localhost に出す
-    # （127.0.0.1 のみで待ち受け。LAN からは見えない）
+    # Not 0.0.0.0: keeps Grafana / Prometheus off the LAN.
     extraPortMappings:
       - containerPort: 30300   # Grafana
         hostPort: 3000

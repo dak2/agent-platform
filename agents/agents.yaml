@@ -1,18 +1,12 @@
-# AgentTemplate（何をするか）+ Agent（どの Harness で動かすか）× 4
-# 役割（2026-12-06 案）: ソフトウェアファクトリーの工程で分担する
-#   claude   … 設計・レビュー（品質の最終判断）          Anthropic claude-sonnet-5-5
-#   gemini   … 調査・読解（長い資料・ログ・仕様の要約）   Google   gemini-3.8-flash（速い・安い・1M 入力・マルチモーダル）
-#   muse     … 実装（コード・テスト・パッチを書く）       Meta     muse-spark-1.3（コーディング系ベンチ上位・1M・安い）
-#   grok-bot … 批判役（別案・穴探し・セキュリティ）       xAI      grok-4.7（コーディング/エージェント系の別系統モデル）
-# 現状どのエージェントもツール（MCP）を持たないので、ファイルや Git には触れずテキストで返す。
-# ツールを足したら spec.tools に追加し、systemPrompt の "You have no tools" の行を書き換える。
+# Not accurate: "You have no tools" below. Harness agents have built-in file/bash tools;
+# the prompts change with the Home Repo work (docs/architecture.md).
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
 metadata:
   name: claude
   namespace: kagent
 spec:
-  description: 設計とレビュー担当。要件の整理、設計判断、コードレビュー、最終的な品質判断
+  description: Architect and reviewer. Requirements, design decisions, code review, final quality verdict
   modelConfig:
     name: claude
   systemPrompt: |
@@ -52,7 +46,7 @@ metadata:
   name: gemini
   namespace: kagent
 spec:
-  description: 調査と読解担当。長いドキュメント・ログ・仕様・差分を読んで要点をまとめる
+  description: Researcher and reader. Summarizes long docs, logs, specs and diffs
   modelConfig:
     name: gemini
   systemPrompt: |
@@ -91,7 +85,7 @@ metadata:
   name: grok-bot
   namespace: kagent
 spec:
-  description: 批判役。別案を出し、設計やコードの穴・エッジケース・セキュリティ上の問題を探す
+  description: Critic. Proposes alternatives; finds holes, edge cases and security problems in designs and code
   modelConfig:
     name: grok
   systemPrompt: |
@@ -130,7 +124,7 @@ metadata:
   name: muse
   namespace: kagent
 spec:
-  description: 実装担当。仕様からコード・テスト・パッチを書く
+  description: Implementer. Writes code, tests and patches from a spec
   modelConfig:
     name: muse
   systemPrompt: |

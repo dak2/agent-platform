@@ -16,7 +16,7 @@
     "list": [
       {
         "name": "agent",
-        "label": "エージェント",
+        "label": "Agent",
         "type": "query",
         "datasource": {
           "type": "prometheus",
@@ -41,7 +41,7 @@
   "panels": [
     {
       "id": 1,
-      "title": "リクエスト数 (1h)",
+      "title": "Requests (1h)",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -74,7 +74,7 @@
     },
     {
       "id": 2,
-      "title": "エラー率 (1h)",
+      "title": "Error rate (1h)",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -124,7 +124,7 @@
     },
     {
       "id": 3,
-      "title": "p95 応答時間 (全体)",
+      "title": "p95 latency (all)",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -204,7 +204,7 @@
     },
     {
       "id": 5,
-      "title": "エージェント別 リクエスト / 分",
+      "title": "Requests / min by agent",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -237,7 +237,7 @@
     },
     {
       "id": 6,
-      "title": "エージェント別 エラー / 分",
+      "title": "Errors / min by agent",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -270,7 +270,7 @@
     },
     {
       "id": 7,
-      "title": "エージェント別 応答時間 p50 / p95",
+      "title": "Latency p50 / p95 by agent",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -312,7 +312,7 @@
     },
     {
       "id": 8,
-      "title": "モデル別 LLM 呼び出し / 分（generate_content スパンから）",
+      "title": "LLM calls / min by model (generate_content spans)",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -345,7 +345,7 @@
     },
     {
       "id": 9,
-      "title": "トークン使用量（直近の LLM 呼び出し、Tempo から）",
+      "title": "Token usage (recent LLM calls, from Tempo)",
       "type": "table",
       "datasource": {
         "type": "tempo",
@@ -373,7 +373,7 @@
     },
     {
       "id": 10,
-      "title": "最近のエージェント実行（クリックでトレース表示）",
+      "title": "Recent agent runs (click for trace)",
       "type": "table",
       "datasource": {
         "type": "tempo",
@@ -406,7 +406,7 @@
     },
     {
       "id": 11,
-      "title": "ログ（Agent Substrate の Actor イベント・アクセスログ）",
+      "title": "Logs (Agent Substrate Actor events, access logs)",
       "type": "logs",
       "datasource": {
         "type": "loki",
@@ -440,7 +440,7 @@
     },
     {
       "id": 12,
-      "title": "連携: conductor / router のツール呼び出し / 分（invoke_agent・引き渡し）",
+      "title": "Orchestration: conductor / router tool calls / min (invoke_agent, hand-off)",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -473,7 +473,7 @@
     },
     {
       "id": 13,
-      "title": "連携: conductor / router の実行（クリックでトレース）",
+      "title": "Orchestration: conductor / router runs (click for trace)",
       "type": "table",
       "datasource": {
         "type": "tempo",

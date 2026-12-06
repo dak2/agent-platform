@@ -16,7 +16,7 @@ grafana:
     nodePort: 30300          # → http://localhost:3000
   sidecar:
     dashboards:
-      enabled: true          # grafana_dashboard=1 ラベル付き ConfigMap を自動で取り込む
+      enabled: true          # imports ConfigMaps labeled grafana_dashboard=1
       label: grafana_dashboard
       labelValue: "1"
       searchNamespace: ALL

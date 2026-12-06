@@ -27,7 +27,7 @@ helm upgrade --install otel-collector open-telemetry/opentelemetry-collector --v
   -n telemetry -f "$O/otel-collector-values.yaml"
 kubectl apply -f "$O/otel-collector-servicemonitor.yaml"
 
-log "Grafana ダッシュボード 'Agents Overview'"
+log "Grafana dashboard 'Agents Overview'"
 kubectl apply -f "$O/dashboards/agents-overview-configmap.yaml"
 
 kubectl -n telemetry rollout status deploy/otel-collector --timeout=5m
