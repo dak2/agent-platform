@@ -1,0 +1,34 @@
+# Roadmap and open checks
+
+## Unverified on hardware
+
+Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
+
+| # | Check | If it fails |
+|---|---|---|
+| 1 | The two extra Collector metrics (`IsMatch(span.name, ...)` in `signal_to_metrics`) load | Remove them; official metrics still work |
+| 2 | conductor reaches `kagent-controller:8083` from its Actor, and nested sessions via `invoke_agent` work | Use router only, or an MCP server over the A2A gateway |
+| 3 | `generate_content` / `execute_tool` spans carry `gen_ai.request.model`, `gen_ai.tool.name`, `gen_ai.usage.*` | Fix dashboard queries to real attribute names |
+| 4 | Meta Model API accepts kagent's `tools`, `tool_choice` and history | Strip tools for muse or change model |
+| 5 | kagent runtime handles Gemini 3.8 thought signatures | Pin another Gemini model |
+| 6 | `grok-4.7` works over Chat Completions (xAI lists Responses API) | Pin another Grok model |
+
+## Phases
+
+| Phase | Work | Done when | Status |
+|---|---|---|---|
+| 0 | Run `00`–`05` on the desktop; clear the checks above | All agents + conductor + router answer once; Grafana shows traces | Next |
+| 1 | `kagent-chat` in Go (sessions, streaming) | Same commands as the Bash version, streaming output | Planned |
+| 2 | `scribe` on host Ollama | scribe answers via conductor; GPU panel shows load | Planned |
+| 3 | Home Repo: AGENTS.md in prompts, fix "no tools" prompts, read-only GitHub egress | gemini clones this repo and summarizes it | Proposed |
+| 4 | muse gets GitHub write + GitHub MCP; `main` ruleset | design → push → review → fix → PR, human merges | Proposed |
+| 5 | Self-improvement: inner loop with tests and send-back, outer loop with eval set and merge policy ([self-improvement.md](self-improvement.md)) | A weekly PR improves eval score and auto-merges within policy | Proposed |
+| 6 | Go orchestrator owns loop, merge and routing ([formal-spec.md](formal-spec.md)) | P1–P6 hold in Go property tests | Planned |
+| 7 | Lean spec of P1–P6; generate CODEOWNERS, rulesets, egress from it | `lake build` proves P1–P6; Go passes differential tests; config diff check green | Proposed |
+| 8 | Go public: gitleaks, LICENSE, tested versions in README | Clean scan, works on hardware | Planned |
+| — | Move kagent to Helm + external PostgreSQL | Long-term memory works | Later |
+
+## Related
+
+- golemma (separate project): Go calls Lean. May serve as the Lean test oracle. Not started.
+- Lean → Go code generator (separate future library): generates Go from Lean. Not started.
