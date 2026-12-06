@@ -1,0 +1,36 @@
+alertmanager:
+  enabled: false
+nodeExporter:
+  enabled: false
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    retention: 7d
+  service:
+    type: NodePort
+    nodePort: 30090          # → http://localhost:9090
+grafana:
+  service:
+    type: NodePort
+    nodePort: 30300          # → http://localhost:3000
+  sidecar:
+    dashboards:
+      enabled: true          # grafana_dashboard=1 ラベル付き ConfigMap を自動で取り込む
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: ALL
+  additionalDataSources:
+    - name: Tempo
+      uid: tempo
+      type: tempo
+      url: http://tempo.telemetry.svc.cluster.local:3100
+      jsonData:
+        tracesToLogsV2:
+          datasourceUid: loki
+        serviceMap:
+          datasourceUid: prometheus
+    - name: Loki
+      uid: loki
+      type: loki
+      url: http://loki.telemetry.svc.cluster.local:3100

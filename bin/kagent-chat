@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# kagent のエージェント（既定: router）とターミナルで会話する小さな CLI。
+# Rex / Orca / tmux など、どのターミナルのペインでも動く。
+#
+#   kagent-chat                 # router と会話（前回の Session を続ける）
+#   kagent-chat conductor       # conductor と会話
+#   kagent-chat router --new    # 新しい Session で始める
+#   echo "質問" | kagent-chat router   # 1 問だけ投げて終了（スクリプト・他エージェントから）
+#
+# 前提: kagent controller の MCP（:8083/mcp）が 127.0.0.1:8083 に出ていること
+#       （systemd/kagent-mcp-forward.service、または kubectl port-forward）
+# MCP の引数・応答は公式 "Use agents from an MCP client" に合わせている:
+#   invoke_agent {agent:{namespace,name}, message} → 新しい Session を作って返答（structuredContent.session_id）
+#   invoke_agent {session_id, message}             → 同じ Session で続ける
+# ※ 後で Go 版に置き換える前提の暫定実装。
+set -euo pipefail
+
+AGENT="${1:-router}"
+NAMESPACE="${KAGENT_NAMESPACE:-kagent}"
+NEW=0; [[ "${2:-}" == "--new" ]] && NEW=1
+URL="${KAGENT_MCP_URL:-http://127.0.0.1:8083/mcp}"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/kagent-chat"
+STATE="$STATE_DIR/$AGENT.session"
+mkdir -p "$STATE_DIR"
+
+# MCP tools/call を 1 回投げて JSON-RPC の result を返す（JSON / SSE どちらの応答にも対応）
+call() {
+  local tool="$1" args="$2"
+  curl -sS --fail-with-body -X POST "$URL" \
+    -H 'Content-Type: application/json' \
+    -H 'Accept: application/json, text/event-stream' \
+    -H "X-User-Id: ${KAGENT_USER:-admin@kagent.dev}" \
+    --max-time 600 \
+    -d "$(jq -nc --arg t "$tool" --argjson a "$args" \
+          '{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:$t,arguments:$a}}')" \
+  | sed -n 's/^data: //p; /^{/p' | tail -n1 \
+  | jq -e '.result // error(.error.message // "no result")'
+}
+
+# invoke_agent を投げて返答を表示し、Session ID を状態ファイルに保存する
+#   第 1 引数が空なら新しい Session（agent 指定）、あれば既存 Session を続ける
+ask() {
+  local sid="$1" msg="$2" args r state
+  if [[ -z "$sid" ]]; then
+    args="$(jq -nc --arg ns "$NAMESPACE" --arg a "$AGENT" --arg m "$msg" '{agent:{namespace:$ns,name:$a}, message:$m}')"
+  else
+    args="$(jq -nc --arg s "$sid" --arg m "$msg" '{session_id:$s, message:$m}')"
+  fi
+  r="$(call invoke_agent "$args")"
+  sid="$(jq -r '.structuredContent.session_id // (.content[0].text | fromjson? | .session_id) // empty' <<<"$r")"
+  if [[ -n "$sid" ]]; then echo "$sid" > "$STATE"; SID="$sid"; fi
+  state="$(jq -r '.structuredContent.state // empty' <<<"$r")"
+  jq -r '.structuredContent.text // ([.content[]? | select(.type=="text") | .text] | join("\n"))' <<<"$r"
+  if [[ -n "$state" && "$state" != "TASK_STATE_COMPLETED" ]]; then
+    echo "(state: $state)" >&2
+  fi
+}
+
+SID=""
+if [[ $NEW -eq 0 && -s "$STATE" ]]; then SID="$(cat "$STATE")"; fi
+
+
+
+# パイプ入力なら 1 問で終了
+if [[ ! -t 0 ]]; then
+  ask "$SID" "$(cat)"
+  exit 0
+fi
+
+printf '\033[2m%s (session %s) — 終了は Ctrl-D, 新しい会話は /new\033[0m\n' "$AGENT" "${SID:-新規}"
+while IFS= read -r -e -p "> " line; do
+  [[ -z "$line" ]] && continue
+  if [[ "$line" == "/new" ]]; then SID=""; rm -f "$STATE"; echo "(次の発言から新しい Session)"; continue; fi
+  history -s "$line"
+  ask "$SID" "$line"
+  echo
+done

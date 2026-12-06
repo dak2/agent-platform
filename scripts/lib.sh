@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+if [[ -f "$ROOT/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$ROOT/.env"
+  set +a
+fi
+
+KAGENT_VERSION="${KAGENT_VERSION:-v1.0.1}"
+KIND_NODE_IMAGE="${KIND_NODE_IMAGE:-kindest/node:v1.37.0}"
+CLUSTER_NAME="${CLUSTER_NAME:-agents}"
+OTEL_ENDPOINT="http://otel-collector.telemetry.svc.cluster.local:4317"
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+need() { command -v "$1" >/dev/null 2>&1 || { echo "missing: $1" >&2; exit 1; }; }

@@ -1,0 +1,97 @@
+# AgentTemplate（何をするか）+ Agent（どの Harness で動かすか）× 4
+# systemPrompt は役割が決まったら書き換える。ツール（MCP）は spec.tools に追加。
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: claude
+  namespace: kagent
+spec:
+  description: Claude agent
+  modelConfig:
+    name: claude
+  systemPrompt: |
+    You are Claude, running as an agent on a Kubernetes-based platform. Be concise and accurate.
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: claude
+  namespace: kagent
+spec:
+  template:
+    ref:
+      name: claude
+  harnessRef:
+    name: kagent-native
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: gemini
+  namespace: kagent
+spec:
+  description: Gemini agent
+  modelConfig:
+    name: gemini
+  systemPrompt: |
+    You are a Gemini-based agent on a Kubernetes-based platform. Be concise and accurate.
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: gemini
+  namespace: kagent
+spec:
+  template:
+    ref:
+      name: gemini
+  harnessRef:
+    name: kagent-native
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: grok-bot
+  namespace: kagent
+spec:
+  description: Grok bot
+  modelConfig:
+    name: grok
+  systemPrompt: |
+    You are Grok bot, an agent on a Kubernetes-based platform. Be concise and accurate.
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: grok-bot
+  namespace: kagent
+spec:
+  template:
+    ref:
+      name: grok-bot
+  harnessRef:
+    name: kagent-native
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: muse
+  namespace: kagent
+spec:
+  description: Muse (Meta Muse Spark) agent
+  modelConfig:
+    name: muse
+  systemPrompt: |
+    You are Muse, an agent on a Kubernetes-based platform. Be concise and accurate.
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: muse
+  namespace: kagent
+spec:
+  template:
+    ref:
+      name: muse
+  harnessRef:
+    name: kagent-native

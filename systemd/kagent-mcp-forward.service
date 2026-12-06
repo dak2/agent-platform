@@ -1,0 +1,13 @@
+# kagent controller の MCP（:8083）を Desktop の 127.0.0.1:8083 に常時つなぐ。
+# 認証のないエンドポイントなので、127.0.0.1 以外には出さない。
+[Unit]
+Description=Port-forward kagent controller MCP (8083) to localhost
+After=network-online.target docker.service
+
+[Service]
+ExecStart=/usr/local/bin/kubectl --context kind-agents -n kagent port-forward --address 127.0.0.1 svc/kagent-controller 8083:8083
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,12 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: otel-collector
+  namespace: telemetry
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: otel-collector
+  endpoints:
+    - port: metrics-export
+      interval: 15s
