@@ -16,7 +16,7 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 8 | `qwen3.5:9b` calls tools correctly through kagent's `Ollama` provider (`05` checks it) | Try another tools model, or `provider: OpenAI` with `baseUrl: http://ollama.llm.svc.cluster.local:11434/v1` |
 | 9 | `nvidia_smi_memory_total_bytes` exists in the GPU exporter | Fix the VRAM panel query |
 | 10 | Go orchestrator reaches `127.0.0.1:8083/mcp` (initialize handshake, `invoke_agent` reply has `structuredContent.session_id`) and members end replies with the JSON line ([orchestrator.md](orchestrator.md)) | Adjust `kagent.ParseReply` or step prompts |
-| 11 | Editing ConfigMap `agent-prompts` alone builds a new revision (docs: "a prompt can change without editing the agent") | Bump an annotation on the AgentTemplate in `apply_prompts` |
+| 11 | `sync-prompts.sh` gets a new ready revision per affected Agent (ConfigMap edit plus a template annotation; docs do not say which one triggers the rebuild) | Touch a spec field of the AgentTemplate instead of an annotation |
 
 ## Phases
 

@@ -2,7 +2,7 @@
 # Not a GitHub Actions workflow: eval needs the desktop cluster, which hosted runners cannot reach.
 # Not merging without eval/run: no eval means every PR waits for a human (fail closed).
 source "$(dirname "$0")/lib.sh"
-need git; need gh; need jq; need go
+need git; need gh; need jq; need go; need kubectl
 
 : "${FACTORY_BOT:?muse GitHub login}" "${FACTORY_HUMANS:?comma-separated human logins}"
 REPO="${GITHUB_REPOSITORY:-dak2/agent-platform}"
@@ -25,6 +25,13 @@ git -C "$ROOT" fetch -q origin main
 checkout origin/main "$WORK/main"
 # Not the local checkout: Gate lives in protected internal/factory, so judge with main's copy, like eval/run.
 (cd "$WORK/main" && go build -o "$ORCH" ./cmd/orchestrator)
+
+sync_main() {
+  # Not only after auto-merges: human merges and reverts change prompts too, and a no-op costs one kubectl get.
+  "$ROOT/scripts/sync-prompts.sh" "$WORK/main/prompts"
+}
+log "sync prompts from main"
+sync_main
 
 log "harvest human interventions"
 "$ORCH" harvest -repo "$REPO"
@@ -94,6 +101,8 @@ while read -r num sha url; do
   log "watch PR #$num on main"
   git -C "$ROOT" fetch -q origin main
   checkout origin/main "$WORK/main"
+  # Not eval before sync: the post-merge eval must run on the prompts that were just merged.
+  sync_main
   run_eval "$WORK/main" "$WORK/after.json" "$(git -C "$WORK/main" rev-parse HEAD)" || { echo "!! post-merge eval failed; check by hand"; exit 1; }
   if "$ORCH" watch -before "$WORK/main.json" -after "$WORK/after.json"; then
     cp "$WORK/after.json" "$WORK/main.json"; continue
@@ -117,6 +126,11 @@ while read -r num sha url; do
     echo "!! revert PR needs a human: $rurl"; exit 1
   fi
   git -C "$ROOT" fetch -q origin main
+  checkout origin/main "$WORK/main"
+  sync_main
 done <<<"$prs"
+
+# Not trusting eval/run to restore the live ConfigMap: put main's prompts back if it touched them.
+sync_main
 
 git -C "$ROOT" worktree prune

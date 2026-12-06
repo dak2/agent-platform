@@ -27,6 +27,17 @@ Gotchas:
 - A Session freezes its config at creation. After changing a ModelConfig, telemetry or AgentTemplate,
   start a new Session (`kagent-chat <agent> --new`).
 
+## Change a prompt
+
+Edit `prompts/<agent>.md`, merge to `main`, then roll it out:
+
+```bash
+git pull && ./scripts/sync-prompts.sh   # ConfigMap agent-prompts, then waits for new ready revisions
+```
+
+The hourly harness loop runs the same sync from `main`, so a merge reaches the cluster within an hour
+without this. Only Sessions created after the sync use the new prompt.
+
 ## Talk to agents
 
 ```bash

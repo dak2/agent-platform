@@ -30,6 +30,7 @@ Eval results are cached per (eval set, SHA), so a pass with no new commits runs 
 | Eval | `eval/run <dir>` | Human-owned. Prints `{"tasks":{"<id>":true\|false}}` for a checkout |
 | Gate | `orchestrator gate` | Merge mode: `Classify` plus the rules below |
 | Merge | script | Squash-merge pinned to the evaluated SHA; posts status `eval` |
+| Sync | `scripts/sync-prompts.sh` | Rolls `main`'s `prompts/` out to the cluster at pass start, after each merge or revert, and at pass end; waits for a new ready revision per affected Agent |
 | Watch | `orchestrator watch` | Re-runs eval on `main` after merge; any regression opens and merges a revert |
 
 Setup on the desktop (after Phase 0 and 4):
@@ -71,6 +72,8 @@ Area: one prompt file, one skill directory, or `observability/dashboards`.
 
 - `eval/`, `internal/factory/`, `spec/`, `.github/`, `CODEOWNERS` are protected: human merge only.
 - The script runs `eval/run` copied from `main`, never the PR's copy.
+- `eval/run` must not leave a PR's prompts in ConfigMap `agent-prompts`; the pass ends by syncing
+  `main` back in case it did.
 - Canary tasks: known-bad changes reviewers must reject. A prompt that makes reviewers approve
   everything fails them. Pass criteria are machine-checked, not LLM-judged.
 - Escalation and the 3-round cap live in `internal/factory` (protected), so a prompt change cannot
@@ -93,7 +96,7 @@ the merge policy, the Lean spec. The loop still proposes them; a human merges.
 |---|---|
 | `eval/run` and the task set, including canaries | Proposed (human-owned) |
 | Split prompts into `prompts/<agent>.md` so prompt PRs can auto-merge | Done |
-| Apply merged prompts to the cluster (`apply_prompts`) after an auto-merge | Planned |
+| Apply merged prompts to the cluster after a merge or revert (`sync-prompts.sh`) | Done |
 | Holdout tasks the agents cannot read (outside their egress) | Proposed |
 | Ledger to Loki via the Collector `filelog` receiver; panel per cluster | Proposed |
 | Signals from Tempo error spans (attributes unverified, roadmap check 3) | Proposed |
