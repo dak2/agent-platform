@@ -15,7 +15,7 @@ func evalOf(pass ...bool) EvalRun {
 
 func TestGate(t *testing.T) {
 	gi := func(f func(*GateInput)) GateInput {
-		in := GateInput{Paths: []string{"prompts/muse.md"}, Before: evalOf(true, true, true, true, false),
+		in := GateInput{Paths: []string{"prompts/gemini.md"}, Before: evalOf(true, true, true, true, false),
 			After: evalOf(true, true, true, true, true), ChangedLines: 10}
 		if f != nil {
 			f(&in)
@@ -58,10 +58,10 @@ func TestGate(t *testing.T) {
 		{"too big", gi(func(in *GateInput) { in.ChangedLines = MaxAutoLines + 1 }), MergeHuman, "diff size"},
 		{"zero lines", gi(func(in *GateInput) { in.ChangedLines = 0 }), MergeHuman, "diff size"},
 		{"paused", gi(func(in *GateInput) {
-			in.History = map[string]AreaHistory{"prompts/muse.md": {Reverts: PauseAfterReverts}}
+			in.History = map[string]AreaHistory{"prompts/gemini.md": {Reverts: PauseAfterReverts}}
 		}), MergeHuman, "paused"},
 		{"budget", gi(func(in *GateInput) {
-			in.History = map[string]AreaHistory{"prompts/muse.md": {AutoMerges: MaxAutoPerArea}}
+			in.History = map[string]AreaHistory{"prompts/gemini.md": {AutoMerges: MaxAutoPerArea}}
 		}), MergeHuman, "budget"},
 		{"other area busy", gi(func(in *GateInput) {
 			in.History = map[string]AreaHistory{"prompts/claude.md": {Reverts: 9, AutoMerges: 9}}
@@ -86,7 +86,7 @@ func TestGateNeverAutoMergesProtected(t *testing.T) {
 	good := evalOf(true, true, true, true, true)
 	for _, p := range ProtectedPaths {
 		path := strings.ReplaceAll(strings.TrimSuffix(p, "/**"), "*", "x") + "/x"
-		for _, paths := range [][]string{{path}, {"prompts/muse.md", path}} {
+		for _, paths := range [][]string{{path}, {"prompts/gemini.md", path}} {
 			m := Gate(GateInput{Paths: paths, Before: good, After: good, ChangedLines: 1})
 			if m.Mode != MergeHuman {
 				t.Fatalf("%v auto-merged", paths)
@@ -116,7 +116,7 @@ func TestArea(t *testing.T) {
 		"skills/git/SKILL.md":             "skills/git",
 		"skills/git/ref/x.md":             "skills/git",
 		"skills/top.md":                   "skills/top.md",
-		"prompts/muse.md":                 "prompts/muse.md",
+		"prompts/gemini.md":               "prompts/gemini.md",
 		"observability/dashboards/a.json": "observability/dashboards",
 		"AGENTS.md":                       "AGENTS.md",
 	} {

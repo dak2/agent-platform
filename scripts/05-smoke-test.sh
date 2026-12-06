@@ -4,7 +4,7 @@
 source "$(dirname "$0")/lib.sh"
 need kagent; need jq
 
-for a in claude gemini grok-bot muse scribe; do
+for a in claude claude-reviewer gemini grok-bot scribe; do
   log "$a"
   if [[ $a == scribe ]] && ! kubectl -n llm get endpointslice ollama-host >/dev/null 2>&1; then
     echo "skip: run scripts/09-local-llm.sh first"; continue
@@ -26,7 +26,7 @@ log "conductor (calls the other agents and merges)"
 sid="$(kagent agent session create --agent conductor -o json | jq -r '.session.id')"
 kagent agent invoke --session "$sid" --timeout 10m --task \
   "Ask gemini and grok-bot separately: 'In one sentence, what is the biggest risk of running AI agents on Kubernetes?'. Then combine their answers and say who said what." \
-  || echo "!! conductor failed — see Troubleshooting orchestration in docs/operations.md"
+  || echo "!! conductor failed — muse may reject tool calls (roadmap check 4); see Troubleshooting orchestration in docs/operations.md"
 
 log "router (hands the conversation to a specialist)"
 sid="$(kagent agent session create --agent router -o json | jq -r '.session.id')"
@@ -37,7 +37,7 @@ cat <<'EOF'
 
 Next, in Grafana (kubectl -n telemetry port-forward svc/kube-prometheus-stack-grafana 3000:80):
   Explore → Tempo  : { resource.service.name = "conductor" }   ← 1.0 uses one service name per agent
-                     (claude / gemini / grok-bot / muse / router / kagent-controller / agentgateway / ateapi …)
+                     (claude / gemini / grok-bot / scribe / router / kagent-controller / agentgateway / ateapi …)
   Explore → Loki   : {service_name="ateapi"}          ← Actor state (resuming / running / suspended)
                      {service_name="agentgateway"}    ← router access log
   Explore → Prom   : gen_ai_invoke_agent_duration_seconds_count

@@ -45,7 +45,7 @@ func harvestCmd(args []string) (int, error) {
 	bot, humans := os.Getenv("FACTORY_BOT"), set(os.Getenv("FACTORY_HUMANS"))
 	if bot == "" || len(humans) == 0 {
 		// Not guess them: a wrong bot or human list would feed strangers' comments into the harness.
-		return 0, fmt.Errorf("set FACTORY_BOT (muse's GitHub login) and FACTORY_HUMANS (comma-separated owners)")
+		return 0, fmt.Errorf("set FACTORY_BOT (claude's GitHub login) and FACTORY_HUMANS (comma-separated owners)")
 	}
 	g := &harness.GitHub{Base: env("GITHUB_API_URL", "https://api.github.com"), Token: os.Getenv("GITHUB_TOKEN"), Repo: *repo}
 	sigs, err := g.Harvest(context.Background(), bot, humans, time.Now().Add(-*since))

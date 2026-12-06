@@ -30,7 +30,7 @@ log "Applying orchestration agents (conductor / router)"
 kubectl apply -f "$ROOT/agents/orchestration.yaml"
 
 log "Waiting for Ready"
-for a in claude gemini grok-bot muse scribe conductor router; do
+for a in claude claude-reviewer gemini grok-bot scribe conductor router; do
   kubectl -n kagent wait "agent/$a" --for=condition=Ready --timeout=3m \
     || kubectl -n kagent get "agent/$a" -o jsonpath='{.status.conditions}'; echo
 done

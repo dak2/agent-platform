@@ -5,7 +5,8 @@ Instructions for AI agents and developers working on this repo. Read this first.
 ## What this is
 
 Infra config for a multi-agent platform on one Ubuntu desktop: kind + kagent 1.0.1, four cloud agents
-(claude, gemini, muse, grok-bot), one local-LLM agent (scribe), plus conductor and router,
+(claude implements; claude-reviewer, gemini and grok-bot review), one local-LLM agent (scribe), plus conductor and router
+on muse (coordinate only),
 monitored with OTel + Grafana.
 A Go orchestrator (`cmd/orchestrator`) owns loop, routing and merge decisions.
 Nothing has run on real hardware yet.

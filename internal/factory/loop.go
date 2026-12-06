@@ -71,7 +71,7 @@ func Next(l Loop, e Event) Loop {
 			return Loop{Step: StepCI, Rounds: l.Rounds}
 		}
 	case StepCI:
-		// Not muse's own test report: muse could claim anything, so only CI on the pushed commit counts.
+		// Not claude's own test report: it could claim anything, so only CI on the pushed commit counts.
 		switch e {
 		case EvTestsPassed:
 			return Loop{Step: StepReview, Rounds: l.Rounds}

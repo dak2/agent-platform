@@ -9,7 +9,7 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 1 | The two extra Collector metrics (`IsMatch(span.name, ...)` in `signal_to_metrics`) load | Remove them; official metrics still work |
 | 2 | conductor reaches `kagent-controller:8083` from its Actor, and nested sessions via `invoke_agent` work | Use router only, or an MCP server over the A2A gateway |
 | 3 | `generate_content` / `execute_tool` spans carry `gen_ai.request.model`, `gen_ai.tool.name`, `gen_ai.usage.*` | Fix dashboard queries to real attribute names |
-| 4 | Meta Model API accepts kagent's `tools`, `tool_choice` and history | Strip tools for muse or change model |
+| 4 | Meta Model API accepts kagent's `tools`, `tool_choice` and history (muse runs conductor's MCP tools and router's subAgent calls) | Point conductor/router back to the `claude` ModelConfig |
 | 5 | kagent runtime handles Gemini 3.8 thought signatures | Pin another Gemini model |
 | 6 | `grok-4.7` works over Chat Completions (xAI lists Responses API) | Pin another Grok model |
 | 7 | The egress gateway reaches the host Ollama through `ollama.llm.svc` (host IP behind an EndpointSlice) | Add an EgressPolicy for that origin; else run Ollama in kind |
@@ -17,7 +17,7 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 9 | `nvidia_smi_memory_total_bytes` exists in the GPU exporter | Fix the VRAM panel query |
 | 10 | Go orchestrator reaches `127.0.0.1:8083/mcp` (initialize handshake, `invoke_agent` reply has `structuredContent.session_id`) and members end replies with the JSON line ([orchestrator.md](orchestrator.md)) | Adjust `kagent.ParseReply` or step prompts |
 | 11 | `sync-prompts.sh` gets a new ready revision per affected Agent (ConfigMap edit plus a template annotation; docs do not say which one triggers the rebuild) | Touch a spec field of the AgentTemplate instead of an annotation |
-| 12 | muse's Actor starts on `kagent-go` (extended runtime image) and runs `scripts/check.sh` offline (gVisor, `/tmp` exec, writable `$HOME`) | Set `GOTMPDIR`/`GOCACHE` under `/data/workspace`; else move muse back to `kagent-native` and rely on CI |
+| 12 | claude's Actor starts on `kagent-go` (extended runtime image) and runs `scripts/check.sh` offline (gVisor, `/tmp` exec, writable `$HOME`) | Set `GOTMPDIR`/`GOCACHE` under `/data/workspace`; else move claude back to `kagent-native` and rely on CI |
 
 ## Phases
 
@@ -27,7 +27,7 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 1 | `kagent-chat` in Go (sessions, streaming) | Same commands as the Bash version, streaming output | Planned |
 | 2 | `scribe` on host Ollama (in repo, `09-local-llm.sh`) | scribe answers via conductor; GPU panel shows load; checks 7–9 pass | Unverified |
 | 3 | Home Repo: AGENTS.md in prompts, read-only GitHub egress | gemini clones this repo and summarizes it | Proposed |
-| 4 | muse gets GitHub write + GitHub MCP; `main` ruleset requiring check `test` | design → push → CI → review → fix → PR, human merges | Proposed (CI step built) |
+| 4 | claude gets GitHub write + GitHub MCP; `main` ruleset requiring check `test` | design → push → CI → review → fix → PR, human merges | Proposed (CI step built) |
 | 5 | Self-improvement: inner loop with tests and send-back, outer loop automated as the Harness Optimization Loop ([harness-loop.md](harness-loop.md)) | A harness PR improves eval score and auto-merges within policy | In progress: loop, gate, watch and script built; needs `eval/run`, Phase 4 |
 | 6 | Go orchestrator owns loop, merge and routing ([orchestrator.md](orchestrator.md)) | P1–P6 hold in Go property tests; one `build` run on the desktop opens a PR | In progress: built and unit-tested; needs Phase 0 and 4 to run |
 | 7 | Lean spec of P1–P6; generate CODEOWNERS, rulesets, egress from it | `lake build` proves P1–P6; Go passes differential tests; config diff check green | Proposed |

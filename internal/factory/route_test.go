@@ -30,7 +30,7 @@ func TestRouteTable(t *testing.T) {
 	want := map[Kind]Target{
 		KindBuild:    {Agent: Claude, Loop: true},
 		KindDesign:   {Agent: Claude},
-		KindReview:   {Agent: Claude},
+		KindReview:   {Agent: ClaudeReviewer},
 		KindResearch: {Agent: Gemini},
 		KindCritique: {Agent: GrokBot},
 		KindWrite:    {Agent: Scribe},
@@ -44,14 +44,19 @@ func TestRouteTable(t *testing.T) {
 }
 
 func TestStepAgent(t *testing.T) {
-	want := map[Step]Agent{StepDesign: Claude, StepImplement: Muse, StepFix: Muse, StepOpenPR: Muse}
+	want := map[Step]Agent{StepDesign: Claude, StepImplement: Claude, StepFix: Claude, StepOpenPR: Claude}
 	for s := StepDesign; s <= StepEscalated; s++ {
 		a, ok := StepAgent(s)
 		if w, has := want[s]; ok != has || a != w {
 			t.Errorf("%v: got %q,%v", s, a, ok)
 		}
 	}
-	if slices.Contains(Reviewers, Muse) {
-		t.Error("muse must not review its own work")
+	for s := StepDesign; s <= StepEscalated; s++ {
+		if a, ok := StepAgent(s); ok && slices.Contains(Reviewers, a) {
+			t.Errorf("%v: author %q must not review its own work", s, a)
+		}
+	}
+	if len(Reviewers) == 0 {
+		t.Error("no reviewers")
 	}
 }

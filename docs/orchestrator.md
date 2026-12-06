@@ -28,18 +28,20 @@ Keep `factory` free of I/O and time, so it can be differential-tested against th
 ## Inner loop
 
 ```
-design(claude) → implement(muse) → ci(GitHub Actions) ─fail→ fix(muse) → ci ─┐  max 3 fix rounds,
-                                        │ pass                               │  then escalate
-                                        ▼                                    │
-                          review(grok-bot, then claude) ─reject──────────────┘
-                                        │ both approve
-                                        ▼
-                                 open-pr(muse) → pr-opened
+design(claude) → implement(claude) → ci(GitHub Actions) ─fail→ fix(claude) → ci ─┐  max 3 fix rounds,
+                                         │ pass                                 │  then escalate
+                                         ▼                                      │
+               review(grok-bot, gemini, claude-reviewer) ─reject───────────────┘
+                                         │ all approve
+                                         ▼
+                                  open-pr(claude) → pr-opened
 ```
 
 - A failed CI run or a rejected review uses one fix round.
 - Any agent error, timeout, unparsable reply or unexpected event escalates. No retries.
-- One kagent session per agent per task, so muse keeps its clone and reviewers keep context.
+- One kagent session per agent per task, so claude keeps its design and clone, and reviewers keep context.
+- The author never reviews: claude writes; grok-bot, gemini and claude-reviewer review (`factory.Reviewers`, tested).
+  claude-reviewer runs the same model as a separate agent, so it has its own session and never sees claude's reasoning.
 
 ## Reply protocol
 
@@ -53,8 +55,8 @@ Control reads only the last JSON line of a reply, never free text.
 
 ## CI step
 
-muse runs the checks in its sandbox (Harness `kagent-go`) for fast feedback, but its report is never trusted for them.
-muse commits and pushes; the orchestrator reads GitHub Actions for that commit
+claude runs the checks in its sandbox (Harness `kagent-go`) for fast feedback, but its report is never trusted for them.
+claude commits and pushes; the orchestrator reads GitHub Actions for that commit
 (`.github/workflows/ci.yml`, job `test`, which runs `scripts/check.sh`).
 
 1. The branch head on GitHub must equal the reported SHA, and the branch must not be the base (`main`).
@@ -64,7 +66,7 @@ muse commits and pushes; the orchestrator reads GitHub Actions for that commit
 | CI result | Loop |
 |---|---|
 | all `success` | review |
-| any `failure` / `timed_out` | fix round; muse gets the last 80 log lines (max 6 KB, fenced) |
+| any `failure` / `timed_out` | fix round; claude gets the last 80 log lines (max 6 KB, fenced) |
 | `cancelled`, `skipped`, other; `.github/` changed; SHA mismatch; no result in time; API error | escalate |
 
 Checked on GitHub 2026-12-06 (PR #12): job `test` shows as check run `test` (one per push and pull_request event), and its check-run id fetches the job log.
@@ -76,7 +78,8 @@ GitHub-hosted runners only: the repo goes public, and a self-hosted runner would
 | `-kind` | Target |
 |---|---|
 | `build` | Inner loop, starting at claude |
-| `design`, `review` | claude, one call |
+| `design` | claude, one call |
+| `review` | claude-reviewer, one call |
 | `research` | gemini, one call |
 | `critique` | grok-bot, one call |
 | `write` | scribe, one call. A `Not for scribe:` reply escalates |

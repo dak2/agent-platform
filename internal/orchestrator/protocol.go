@@ -45,7 +45,7 @@ func pushEvent(text, base string) (factory.Event, pushReport) {
 	if !lastJSONLine(text, &r) || !shaRe.MatchString(r.SHA) || !branchRe.MatchString(r.Branch) {
 		return factory.EvFailed, pushReport{}
 	}
-	// Not accept the base branch: CI on main says nothing about muse's change.
+	// Not accept the base branch: CI on main says nothing about claude's change.
 	if r.Branch == base {
 		return factory.EvFailed, pushReport{}
 	}
@@ -62,7 +62,7 @@ func reviewEvent(text string) (factory.Event, []string) {
 		return factory.EvApproved, nil
 	case "reject":
 		if len(r.Findings) == 0 {
-			// Not accept a reject with no findings: muse would have nothing to fix.
+			// Not accept a reject with no findings: claude would have nothing to fix.
 			return factory.EvFailed, nil
 		}
 		return factory.EvRejected, r.Findings
@@ -133,6 +133,6 @@ End your reply with exactly one JSON line: {"pr":"<pull request URL>"}`, branch,
 }
 
 func ciFinding(name, excerpt string) string {
-	// Not raw text in the list: the log is output of muse's code, so fence it as data.
+	// Not raw text in the list: the log is output of claude's code, so fence it as data.
 	return fmt.Sprintf("CI check %q failed. Log tail:\n```\n%s\n```", name, strings.ReplaceAll(excerpt, "```", "'''"))
 }

@@ -123,97 +123,97 @@ func TestLoopScenarios(t *testing.T) {
 	}{
 		{
 			name:    "happy path",
-			replies: map[string][]string{"claude": {"design", approve}, "muse": {push, pr}, "grok-bot": {approve}},
+			replies: map[string][]string{"claude": {"design", push, pr}, "grok-bot": {approve}, "gemini": {approve}, "claude-reviewer": {approve}},
 			ci:      []string{"pass"},
 			outcome: OutcomePROpened,
-			agents:  "claude muse grok-bot claude muse",
+			agents:  "claude claude grok-bot gemini claude-reviewer claude",
 		},
 		{
 			name:    "CI fails once",
-			replies: map[string][]string{"claude": {"design", approve}, "muse": {push, push, pr}, "grok-bot": {approve}},
+			replies: map[string][]string{"claude": {"design", push, push, pr}, "grok-bot": {approve}, "gemini": {approve}, "claude-reviewer": {approve}},
 			ci:      []string{"fail", "pass"},
 			outcome: OutcomePROpened, rounds: 1,
-			agents: "claude muse muse grok-bot claude muse",
+			agents: "claude claude claude grok-bot gemini claude-reviewer claude",
 		},
 		{
 			name:    "review rejects once",
-			replies: map[string][]string{"claude": {"design", approve, approve}, "muse": {push, push, pr}, "grok-bot": {reject, approve}},
+			replies: map[string][]string{"claude": {"design", push, push, pr}, "grok-bot": {reject, approve}, "gemini": {approve, approve}, "claude-reviewer": {approve, approve}},
 			ci:      []string{"pass", "pass"},
 			outcome: OutcomePROpened, rounds: 1,
-			agents: "claude muse grok-bot claude muse grok-bot claude muse",
+			agents: "claude claude grok-bot gemini claude-reviewer claude grok-bot gemini claude-reviewer claude",
 		},
 		{
 			name:    "review rejects forever",
-			replies: map[string][]string{"claude": append([]string{"design"}, rep(approve, 9)...), "muse": rep(push, 9), "grok-bot": rep(reject, 9)},
+			replies: map[string][]string{"claude": append([]string{"design"}, rep(push, 9)...), "grok-bot": rep(reject, 9), "gemini": rep(approve, 9), "claude-reviewer": rep(approve, 9)},
 			ci:      rep("pass", 9),
 			outcome: OutcomeEscalated, rounds: 3,
-			agents: "claude muse grok-bot claude muse grok-bot claude muse grok-bot claude muse grok-bot claude",
+			agents: "claude claude grok-bot gemini claude-reviewer claude grok-bot gemini claude-reviewer claude grok-bot gemini claude-reviewer claude grok-bot gemini claude-reviewer",
 		},
 		{
 			name:    "CI fails forever",
-			replies: map[string][]string{"claude": {"design"}, "muse": rep(push, 9)},
+			replies: map[string][]string{"claude": append([]string{"design"}, rep(push, 9)...)},
 			ci:      rep("fail", 9),
 			outcome: OutcomeEscalated, rounds: 3,
-			agents: "claude muse muse muse muse",
+			agents: "claude claude claude claude claude",
 			reason: "CI still fails",
 		},
 		{
 			name:    "self-reported pass is not a push",
-			replies: map[string][]string{"claude": {"design"}, "muse": {`{"tests":"pass","summary":"ok"}`}},
+			replies: map[string][]string{"claude": {"design", `{"tests":"pass","summary":"ok"}`}},
 			outcome: OutcomeEscalated,
-			agents:  "claude muse",
+			agents:  "claude claude",
 		},
 		{
 			name:    "CI never reports",
-			replies: map[string][]string{"claude": {"design"}, "muse": {push}},
+			replies: map[string][]string{"claude": {"design", push}},
 			outcome: OutcomeEscalated,
-			agents:  "claude muse",
+			agents:  "claude claude",
 			reason:  "no CI result",
 		},
 		{
 			name:    "CI cancelled",
-			replies: map[string][]string{"claude": {"design"}, "muse": {push}},
+			replies: map[string][]string{"claude": {"design", push}},
 			ci:      []string{"cancelled"},
 			outcome: OutcomeEscalated,
-			agents:  "claude muse",
+			agents:  "claude claude",
 			reason:  "concluded cancelled",
 		},
 		{
 			name:    "branch changes the workflow",
-			replies: map[string][]string{"claude": {"design"}, "muse": {push}},
+			replies: map[string][]string{"claude": {"design", push}},
 			ci:      []string{"workflow"},
 			outcome: OutcomeEscalated,
-			agents:  "claude muse",
+			agents:  "claude claude",
 			reason:  ".github/workflows/ci.yml",
 		},
 		{
 			name:    "reported SHA is not the branch head",
-			replies: map[string][]string{"claude": {"design"}, "muse": {push}},
+			replies: map[string][]string{"claude": {"design", push}},
 			ci:      []string{"pass"},
 			head:    strings.Repeat("b", 40),
 			outcome: OutcomeEscalated,
-			agents:  "claude muse",
-			reason:  "muse reported",
+			agents:  "claude claude",
+			reason:  "claude reported",
 		},
 		{
 			name:    "agent error",
-			replies: map[string][]string{"claude": {"design"}, "muse": {"ERR"}},
+			replies: map[string][]string{"claude": {"design", "ERR"}},
 			outcome: OutcomeEscalated,
-			agents:  "claude muse",
+			agents:  "claude claude",
 			reason:  "timeout",
 		},
 		{
 			name:    "unparsable report",
-			replies: map[string][]string{"claude": {"design"}, "muse": {"I think it works"}},
+			replies: map[string][]string{"claude": {"design", "I think it works"}},
 			outcome: OutcomeEscalated,
-			agents:  "claude muse",
+			agents:  "claude claude",
 		},
 		{
-			name:    "grok-bot fails, claude not asked",
-			replies: map[string][]string{"claude": {"design"}, "muse": {push}, "grok-bot": {"ERR"}},
+			name:    "grok-bot fails, other reviewers not asked",
+			replies: map[string][]string{"claude": {"design", push}, "grok-bot": {"ERR"}},
 			ci:      []string{"pass"},
 			outcome: OutcomeEscalated,
-			agents:  "claude muse grok-bot",
+			agents:  "claude claude grok-bot",
 		},
 		{
 			name:    "empty design",
@@ -255,7 +255,8 @@ func TestLoopScenarios(t *testing.T) {
 
 func TestLoopDetails(t *testing.T) {
 	f := &fakeAgents{replies: map[string][]string{
-		"claude": {"the design", approve, approve}, "muse": {push, push, push, pr}, "grok-bot": {reject, approve},
+		"claude": {"the design", push, push, push, pr}, "grok-bot": {reject, approve},
+		"gemini": {approve, approve}, "claude-reviewer": {approve, approve},
 	}}
 	c := &fakeCI{verdicts: []string{"fail", "pass", "pass"}}
 	res := (&Runner{Agents: f, CI: c, CIPoll: time.Millisecond}).Run(context.Background(), factory.KindBuild, "add a flag")
@@ -273,11 +274,11 @@ func TestLoopDetails(t *testing.T) {
 		t.Error("implement prompt lacks design or push protocol")
 	}
 	ciFix := f.calls[2]
-	if ciFix.agent != "muse" || !strings.Contains(ciFix.msg, "--- FAIL: TestX") || strings.Contains(ciFix.msg, "2026-12-06T") {
+	if ciFix.agent != "claude" || !strings.Contains(ciFix.msg, "--- FAIL: TestX") || strings.Contains(ciFix.msg, "2026-12-06T") {
 		t.Errorf("fix prompt lacks clean CI log: %+v", ciFix)
 	}
-	reviewFix := f.calls[5]
-	if reviewFix.agent != "muse" || !strings.Contains(reviewFix.msg, "grok-bot: off by one") || strings.Contains(reviewFix.msg, "TestX") {
+	reviewFix := f.calls[6]
+	if reviewFix.agent != "claude" || !strings.Contains(reviewFix.msg, "grok-bot: off by one") || strings.Contains(reviewFix.msg, "TestX") {
 		t.Errorf("review fix prompt: %+v", reviewFix)
 	}
 	if last := f.calls[len(f.calls)-1]; !strings.Contains(last.msg, "from feat/x against main") {
@@ -293,13 +294,13 @@ func TestLoopDetails(t *testing.T) {
 		t.Errorf("ci trace: %v", ciSteps)
 	}
 	sigs := Signals(res, "run:1", time.Unix(0, 0))
-	if len(sigs) != 2 || sigs[0].Agent != "muse" || sigs[0].Step != "ci" {
+	if len(sigs) != 2 || sigs[0].Agent != "claude" || sigs[0].Step != "ci" {
 		t.Errorf("signals: %+v", sigs)
 	}
 }
 
 func TestLoopWithoutCI(t *testing.T) {
-	f := &fakeAgents{replies: map[string][]string{"claude": {"design"}, "muse": {push}}}
+	f := &fakeAgents{replies: map[string][]string{"claude": {"design", push}}}
 	res := (&Runner{Agents: f}).Run(context.Background(), factory.KindBuild, "add a flag")
 	if res.Outcome != OutcomeEscalated || !strings.Contains(res.Reason, "no CI configured") {
 		t.Errorf("got %s (%s)", res.Outcome, res.Reason)

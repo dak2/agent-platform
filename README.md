@@ -1,7 +1,7 @@
 # agent-platform
 
-A multi-agent platform on one Ubuntu desktop: kind + [kagent](https://kagent.dev) 1.0.1 run four
-AI agents from four vendors, coordinated by a conductor and a router, observed with
+A multi-agent platform on one Ubuntu desktop: kind + [kagent](https://kagent.dev) 1.0.1 run AI
+agents on models from four vendors, coordinated by a conductor and a router, observed with
 OpenTelemetry and Grafana.
 
 > Status: written against kagent 1.0.1 docs, **not yet run on real hardware**. Private until it is.
@@ -10,13 +10,13 @@ OpenTelemetry and Grafana.
 
 | Agent | Model | Role |
 |---|---|---|
-| claude | Anthropic `claude-sonnet-5-5` | Design, review |
-| gemini | Google `gemini-3.8-flash` | Research |
-| muse | Meta `muse-spark-1.3` | Implementation |
-| grok-bot | xAI `grok-4.7` | Critic |
+| claude | Anthropic `claude-opus-5-5` | Design, implementation |
+| claude-reviewer | Anthropic `claude-opus-5-5` | Review (separate agent; never writes) |
+| gemini | Google `gemini-3.8-flash` | Research, review |
+| grok-bot | xAI `grok-4.7` | Critic, review |
 | scribe | `qwen3.5:9b` on host Ollama (GPU) | Cheap text work: docs, commit/PR text, conversion |
-| conductor | claude | Calls members and merges their answers |
-| router | claude | Hands the conversation to the right member |
+| conductor | Meta `muse-spark-1.3` | Calls members and relays their decisions; never judges itself |
+| router | Meta `muse-spark-1.3` | Hands the conversation to the right member |
 
 ## Quick start
 

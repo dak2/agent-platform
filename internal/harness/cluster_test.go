@@ -19,7 +19,7 @@ func TestClusterSignals(t *testing.T) {
 		loopSig("run:1", "grok-bot", "review", factory.SigReject, "missing context timeout on HTTP call in client.go", 1),
 		loopSig("run:2", "grok-bot", "review", factory.SigReject, "HTTP call has no context timeout (client.go:42)", 2),
 		loopSig("run:3", "grok-bot", "review", factory.SigReject, "No context timeout for the HTTP call", 3),
-		loopSig("run:3", "muse", "implement", factory.SigTestFail, "missing context timeout on HTTP call", 3),
+		loopSig("run:3", "claude", "implement", factory.SigTestFail, "missing context timeout on HTTP call", 3),
 		loopSig("run:4", "grok-bot", "review", factory.SigReject, "README typo", 4),
 		{Time: time.Unix(5*3600, 0), Source: ledger.SourceGitHub, Kind: factory.SigHumanReview,
 			Ref: "pr/7", Author: "dak2", Text: "add a context timeout to this HTTP call"},
@@ -83,11 +83,11 @@ func TestHistory(t *testing.T) {
 		{Time: day(30), Kind: factory.SigAutoMerge, Paths: []string{"skills/git/SKILL.md", "skills/git/ref.md"}},
 		{Time: day(10), Kind: factory.SigAutoMerge, Paths: []string{"skills/git/SKILL.md"}},
 		{Time: day(10), Kind: factory.SigWatchRevert, Paths: []string{"skills/git/SKILL.md"}},
-		{Time: day(30), Kind: factory.SigRevert, Paths: []string{"prompts/muse.md"}},
-		{Time: day(30), Kind: factory.SigHumanReview, Paths: []string{"prompts/muse.md"}},
+		{Time: day(30), Kind: factory.SigRevert, Paths: []string{"prompts/claude.md"}},
+		{Time: day(30), Kind: factory.SigHumanReview, Paths: []string{"prompts/claude.md"}},
 	}, day(25), day(5))
 	if h["skills/git"] != (factory.AreaHistory{AutoMerges: 1, Reverts: 1}) ||
-		h["prompts/muse.md"] != (factory.AreaHistory{Reverts: 1}) {
+		h["prompts/claude.md"] != (factory.AreaHistory{Reverts: 1}) {
 		t.Fatalf("History = %+v", h)
 	}
 }

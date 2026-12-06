@@ -31,7 +31,7 @@ Harness loop (docs/harness-loop.md):
 Env: KAGENT_MCP_URL (default http://127.0.0.1:8083/mcp), KAGENT_USER (admin@kagent.dev),
 KAGENT_NAMESPACE (kagent), FACTORY_LEDGER (~/.local/state/agent-platform/ledger.jsonl),
 GITHUB_TOKEN, GITHUB_REPOSITORY (dak2/agent-platform), FACTORY_BOT, FACTORY_HUMANS.
-run -kind build waits for the "test" check on each commit muse pushes (-ci-wait, default 30m).
+run -kind build waits for the "test" check on each commit claude pushes (-ci-wait, default 30m).
 Exit: 0 answered / pr-opened / auto, 2 escalated / human, 1 error.
 `
 
@@ -151,7 +151,7 @@ func mergeCmd(args []string, in io.Reader) (int, error) {
 	return 0, nil
 }
 
-// Not muse's own report: CI on the pushed commit is the test gate (docs/orchestrator.md).
+// Not claude's own report: CI on the pushed commit is the test gate (docs/orchestrator.md).
 func newRunner(a orchestrator.Invoker) *orchestrator.Runner {
 	return &orchestrator.Runner{Agents: a, CI: &ci.GitHub{Base: env("GITHUB_API_URL", "https://api.github.com"),
 		Token: os.Getenv("GITHUB_TOKEN"), Repo: env("GITHUB_REPOSITORY", "dak2/agent-platform")}}

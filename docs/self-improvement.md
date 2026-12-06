@@ -11,23 +11,23 @@ Two loops:
 ## Inner loop (per task)
 
 ```
-claude design → muse implement → muse run tests ─fail→ muse fix ─┐
-                                      │ pass                     │ (max 3)
-                                      ▼                          │
-                         grok-bot critique + claude review ─reject┘
+claude design → claude implement → claude run tests ─fail→ claude fix ─┐
+                                        │ pass                         │ (max 3)
+                                        ▼                              │
+             grok-bot critique + gemini and claude-reviewer review ─reject┘
                                       │ approve
                                       ▼
                                    open PR
 ```
 
-- muse works in its Session's `/data/workspace` on a `feat/<slug>` branch and runs the tests itself.
-- grok-bot or claude can send work back with concrete findings.
-- Pass criteria: tests green, no blocking finding from claude or grok-bot.
+- claude works in its Session's `/data/workspace` on a `feat/<slug>` branch and runs the tests itself.
+- grok-bot, gemini or claude-reviewer can send work back with concrete findings. claude never reviews its own change.
+- Pass criteria: tests green, no blocking finding from any reviewer.
 - Cap: 3 fix rounds. On the cap, stop and hand the branch and the open findings to a human.
-- conductor keeps one muse `session_id` per task so fixes reuse the clone.
+- conductor keeps one claude `session_id` per task so fixes reuse the clone.
 
 Gap today: conductor calls each member once and merges the answers. There is no test run and
-no send-back. muse's sandbox runs Go tests on the `kagent-go` Harness image (**Unverified** on
+no send-back. claude's sandbox runs Go tests on the `kagent-go` Harness image (**Unverified** on
 hardware; see [architecture.md](architecture.md)).
 
 ## Outer loop (system improvement)
@@ -40,7 +40,7 @@ collect ─→ analyze ─→ propose PR ─→ eval ─→ merge (auto or human
 |---|---|
 | Collect (hourly) | Inner-loop outcomes (rounds used, cap hits), review findings on agent PRs, error spans in Tempo, error rates in Prometheus |
 | Analyze | claude groups recurring failures and names the cause: prompt, missing skill, missing fact, threshold |
-| Propose | muse opens a PR against Home Repo or this repo, citing the evidence |
+| Propose | claude opens a PR against Home Repo or this repo, citing the evidence |
 | Eval | Run the eval task set on the desktop cluster; post the score as a required status check `eval` |
 | Merge | By the policy below |
 | Watch | Re-run eval after merge; auto-revert if the score drops |

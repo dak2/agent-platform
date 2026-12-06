@@ -9,7 +9,7 @@ import (
 
 func TestSignals(t *testing.T) {
 	res := Result{Outcome: OutcomeEscalated, Reason: "review still rejects after max fix rounds", Trace: []Record{
-		{Step: "implement", Agent: "muse", Event: "tests-failed", Notes: []string{"go vet fails"}},
+		{Step: "implement", Agent: "claude", Event: "tests-failed", Notes: []string{"go vet fails"}},
 		{Step: "review", Agent: "grok-bot", Event: "rejected", Notes: []string{"nil deref", "no timeout"}},
 		{Step: "review", Agent: "claude", Event: "approved"},
 	}}
