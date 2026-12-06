@@ -1,10 +1,6 @@
-# kagent / Agent Substrate → OTLP → この Collector → Tempo / Loki / Prometheus
-#
-# kagent 1.0.1 公式「OTel stack」ガイド（chart 0.172.0）の Collector 設定をそのまま土台にしている:
+# Based on the kagent 1.0.1 OTel stack guide (chart 0.172.0):
 #   https://kagent.dev/docs/kagent/latest/observability/otel-stack/
-# 公式から変えた点は「★追加」と書いた 3 か所だけ（memory_limiter と、ダッシュボード用の 2 指標）。
-# Collector が起動しない場合は `kubectl -n telemetry logs deploy/otel-collector` を見て、
-# まず ★追加 の部分を外して公式どおりの状態で起動するか確認する。
+# Not verbatim: three "Added" blocks below. If the Collector fails to start, remove those first.
 fullnameOverride: otel-collector
 mode: deployment
 image:
@@ -27,15 +23,15 @@ config:
           endpoint: 0.0.0.0:4318
 
   processors:
-    # ★追加: デスクトップ 1 台なのでメモリの暴走を抑える（標準コンポーネント）
+    # Added. Not unbounded: one desktop shares the memory.
     memory_limiter:
       check_interval: 1s
       limit_percentage: 80
       spike_limit_percentage: 20
     batch: {}
-    # signal_to_metrics は delta のヒストグラムを出す → Prometheus 用に cumulative へ
+    # Not delta: Prometheus needs cumulative histograms from signal_to_metrics.
     delta_to_cumulative: {}
-    # 公式: claude / codex ハーネスのネイティブ span から GenAI 属性の重複を消す（kagent ハーネスには作用しない）
+    # From the guide: dedupes GenAI attributes on claude / codex harness spans (no effect on kagent harness).
     transform/harness_native_genai:
       error_mode: ignore
       trace_statements:
@@ -46,8 +42,7 @@ config:
             - delete_matching_keys(span.attributes, "^gen_ai\\.(operation\\.name|system|request\\.model|response\\.finish_reasons|usage\\..*)$")
 
   connectors:
-    # トレースからメトリクスを作る。kagent ランタイムは invoke_agent の所要時間を自分では記録しないので、
-    # 公式ガイドはここで gen_ai.invoke_agent.duration を作っている（→ gen_ai_invoke_agent_duration_seconds）
+    # Not runtime metrics: the kagent runtime does not record invoke_agent duration, so derive it from spans.
     signal_to_metrics:
       spans:
         - name: gen_ai.invoke_agent.duration
@@ -75,7 +70,7 @@ config:
               optional: true
             - key: gen_ai.main_agent.id
               optional: true
-        # ★追加: LLM 呼び出し（kagent ランタイムの span 名は "generate_content <model>"）
+        # Added: LLM calls (span name "generate_content <model>")
         #   → agents_model_call_duration_seconds_{bucket,count,sum}
         - name: agents.model_call.duration
           description: Duration of one model call, derived from generate_content spans.
@@ -92,8 +87,8 @@ config:
               optional: true
           include_resource_attributes:
             - key: service.name
-        # ★追加: ツール呼び出し（span 名は "execute_tool <tool>"。conductor の invoke_agent や
-        #   router の引き渡しもツール呼び出しとして出る想定）→ agents_tool_call_duration_seconds_*
+        # Added: tool calls (span name "execute_tool <tool>", incl. conductor invoke_agent and router hand-off)
+        #   → agents_tool_call_duration_seconds_*
         - name: agents.tool_call.duration
           description: Duration of one tool call, derived from execute_tool spans.
           unit: s

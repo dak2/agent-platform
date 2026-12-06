@@ -1,7 +1,6 @@
-# kagent 1.0 の Helm values（OTel 部分のみ）。--reuse-values で既存リリースに重ねる。
-# ※ 0.x の otel.tracing.* とはキーが違う
-# キー構成は kagent 1.0.1 公式「OTel stack」ガイドと同一（2026-12-06 確認）。
-# 注意: 値を null にすると controller が起動しない。外すときは --set config.telemetry=null（キーごと削除）を使う。
+# Not otel.tracing.* (0.x keys): kagent 1.0 uses config.telemetry, as in
+# https://kagent.dev/docs/kagent/latest/observability/otel-stack/ (checked 2026-12-06).
+# Not null values: the controller fails to start. Remove the key with --set config.telemetry=null.
 config:
   telemetry:
     traces:
@@ -13,7 +12,6 @@ config:
     metrics:
       endpoint: http://otel-collector.telemetry.svc.cluster.local:4317
       protocol: grpc
-  # 各エージェントランタイム（Actor）側の既定
   runtimeDefaults:
     telemetry:
       traces:
@@ -28,7 +26,7 @@ config:
 
 controller:
   metrics:
-    enabled: true            # :8443 (HTTPS) で Prometheus 形式
+    enabled: true            # Prometheus format on :8443 (HTTPS)
     serviceMonitor:
       enabled: true
       prometheusServiceAccount:

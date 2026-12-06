@@ -1,6 +1,5 @@
-# モデル ID は 2026-12 時点のもの。変えるときは model だけ書き換えて apply。
-# 書式は kagent 1.0.1 公式の provider ページ（Anthropic / Gemini / xAI / BYO OpenAI-compatible）と一致を確認済み。
-# 注意: Session は作成時のリビジョンを固定するので、ModelConfig を変えたら新しい Session を作る。
+# Not picked up by old Sessions: they freeze config at creation. After changing `model`, start a new Session.
+# Model IDs as of 2026-12; format per https://kagent.dev/docs/kagent/latest/ provider pages.
 apiVersion: api.kagent.dev/v1alpha3
 kind: ModelConfig
 metadata:
@@ -26,7 +25,7 @@ spec:
   apiKeySecretKey: GEMINI_API_KEY
   gemini: {}
 ---
-# xAI は kagent の provider 一覧に無い → OpenAI 互換として接続
+# Not provider xAI: kagent has none, so use the OpenAI-compatible API.
 apiVersion: api.kagent.dev/v1alpha3
 kind: ModelConfig
 metadata:
@@ -40,10 +39,8 @@ spec:
   openAI:
     baseUrl: https://api.x.ai/v1
 ---
-# Meta Model API（Muse Spark）も OpenAI 互換（https://api.meta.ai/v1 は Meta 公式 Quickstart で確認）
-# Meta 側は stop / n>1 / logit_bias / frequency_penalty 等を 400 で弾き、tool_calls と tool 結果の対応も厳密に検査する。
-# kagent は毎回 tools を送るので、ここで失敗したら openAI ブロックに余計な項目を足していないか、
-# まず 05-smoke-test の muse の結果を確認する。
+# Not extra openAI fields: Meta rejects stop / n>1 / logit_bias / frequency_penalty with 400 and strictly
+# checks tool_calls. On failure, check muse in 05-smoke-test first. Base URL per Meta Quickstart.
 apiVersion: api.kagent.dev/v1alpha3
 kind: ModelConfig
 metadata:

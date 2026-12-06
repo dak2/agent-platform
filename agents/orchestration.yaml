@@ -1,22 +1,7 @@
-# エージェント同士の連携（2 通り）
-#
-#   A. conductor（指揮役）… 呼び出して結果を受け取り、まとめて返す（call-and-return）
-#      kagent controller の MCP サーバー（:8083/mcp）をツールとして持ち、
-#      invoke_agent で他の Agent を呼ぶ。返ってきた回答を conductor 自身が統合する。
-#      ※ 公式は「外部 MCP クライアントから使う」例だが、"This mechanism allows one agent to orchestrate
-#        another as a subagent" と書かれている。egress: kagent は AgentTemplate が束ねる RemoteMCPServer の
-#        ホストを Actor の許可リストに自動で入れる（Egress control > Policy generation）ので、
-#        EgressPolicy を足さなくても通る想定。http:// なので平文の http ルールになる。
-#        通らないときは `kubectl logs -n ate-system deploy/atenet-egress -c agentgateway` に 403 が出る。
-#      ※ MCP は既定で認証なし（insecure モード）。X-User-Id ヘッダが無いので conductor が作る Session は
-#        admin@kagent.dev のもの（kagent CLI と同じ）になる。
-#
-#   B. router（受付役）… 適任の専門家に会話ごと引き渡す（hand-off）
-#      kagent 公式機能の subAgent バインディング。引き渡し後はその専門家が会話を持ち続け、
-#      router は結果を受け取らない／統合しない。1 段のみ（専門家がさらに別の専門家は呼べない）。
-#
-# 専門家側（claude / gemini / grok-bot / muse）は agents.yaml のものをそのまま使う。
-# 役割: claude=設計・レビュー / gemini=調査・読解 / muse=実装 / grok-bot=批判役（2026-12-06 案）
+# conductor = call-and-return via controller MCP; router = one-level subAgent hand-off (docs/architecture.md).
+# Not an EgressPolicy: kagent auto-allows RemoteMCPServer hosts (Egress control > Policy generation).
+#   Denials show as 403 in `kubectl logs -n ate-system deploy/atenet-egress -c agentgateway`.
+# Not authenticated: MCP runs insecure by default, so conductor's Sessions belong to admin@kagent.dev.
 
 # ---------- A. conductor ----------
 apiVersion: api.kagent.dev/v1alpha3
@@ -25,10 +10,10 @@ metadata:
   name: kagent-agents
   namespace: kagent
 spec:
-  description: kagent の Agent を呼び出すための MCP サーバー（kagent controller）
+  description: kagent controller MCP server for invoking agents
   url: http://kagent-controller.kagent.svc.cluster.local:8083/mcp
   protocol: STREAMABLE_HTTP
-  timeout: 300s          # 専門家の 1 ターン完了まで待つ
+  timeout: 300s          # Not shorter: must outlast a specialist's full turn
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
@@ -36,7 +21,7 @@ metadata:
   name: conductor
   namespace: kagent
 spec:
-  description: 仕事を分解して専門エージェントに振り、結果を統合する指揮役
+  description: Orchestrator. Splits work across specialists and merges their results
   modelConfig:
     name: claude
   tools:
@@ -44,8 +29,7 @@ spec:
         server:
           kind: RemoteMCPServer
           name: kagent-agents
-        # 呼び出しに必要なものだけ許可（削除・チェックポイント・フォーク等は渡さない）
-        # ツール名は公式 "Use agents from an MCP client" の MCP tool reference で確認済み
+        # Not all tools: no delete / checkpoint / fork. Names per kagent MCP tool reference.
         tools:
           - list_agents
           - invoke_agent
@@ -108,7 +92,7 @@ metadata:
   name: router
   namespace: kagent
 spec:
-  description: 用件を聞いて、最適な専門エージェントに会話を引き渡す受付役
+  description: Front desk. Hands the conversation to the best specialist
   modelConfig:
     name: claude
   tools:

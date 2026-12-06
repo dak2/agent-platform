@@ -1,5 +1,5 @@
-# kagent 1.0.1 公式「OTel stack」ガイドの Loki values（chart 6.24.0）と同じ内容。
-# memcached の 2 つのキャッシュは既定で ~10GB 要求するので無効化している（1 ノードでは載らない）。
+# Same as the kagent 1.0.1 OTel stack guide (chart 6.24.0): https://kagent.dev/docs/kagent/latest/observability/otel-stack/
+# Not memcached caches: they request ~10GB by default, too much for one node.
 deploymentMode: SingleBinary
 loki:
   auth_enabled: false
@@ -16,7 +16,7 @@ loki:
         index:
           prefix: loki_index_
           period: 24h
-  # 公式ガイドはトップレベルに書いているが、chart が読むのは loki.limits_config（Loki 3.x は既定で true）
+  # Not top-level as in the guide: the chart reads loki.limits_config.
   limits_config:
     allow_structured_metadata: true
 memberlist:
