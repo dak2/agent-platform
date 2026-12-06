@@ -13,11 +13,14 @@ func TestNextTable(t *testing.T) {
 		rnd  int
 	}{
 		{"design done", Loop{Step: StepDesign}, EvDone, StepImplement, 0},
-		{"implement pass", Loop{Step: StepImplement}, EvTestsPassed, StepReview, 0},
-		{"implement fail", Loop{Step: StepImplement}, EvTestsFailed, StepFix, 1},
-		{"fix pass", Loop{Step: StepFix, Rounds: 1}, EvTestsPassed, StepReview, 1},
-		{"fix fail", Loop{Step: StepFix, Rounds: 1}, EvTestsFailed, StepFix, 2},
-		{"fix fail at cap", Loop{Step: StepFix, Rounds: 3}, EvTestsFailed, StepEscalated, 3},
+		{"implement pushed", Loop{Step: StepImplement}, EvDone, StepCI, 0},
+		{"implement self-reports pass", Loop{Step: StepImplement}, EvTestsPassed, StepEscalated, 0},
+		{"fix pushed", Loop{Step: StepFix, Rounds: 1}, EvDone, StepCI, 1},
+		{"ci pass", Loop{Step: StepCI}, EvTestsPassed, StepReview, 0},
+		{"ci fail", Loop{Step: StepCI}, EvTestsFailed, StepFix, 1},
+		{"ci fail in round", Loop{Step: StepCI, Rounds: 1}, EvTestsFailed, StepFix, 2},
+		{"ci fail at cap", Loop{Step: StepCI, Rounds: 3}, EvTestsFailed, StepEscalated, 3},
+		{"ci missing escalates", Loop{Step: StepCI, Rounds: 1}, EvFailed, StepEscalated, 1},
 		{"review approve", Loop{Step: StepReview, Rounds: 2}, EvApproved, StepOpenPR, 2},
 		{"review reject", Loop{Step: StepReview, Rounds: 2}, EvRejected, StepFix, 3},
 		{"review reject at cap", Loop{Step: StepReview, Rounds: 3}, EvRejected, StepEscalated, 3},
@@ -44,7 +47,7 @@ func TestP1Terminates(t *testing.T) {
 		s Step
 		r int
 	}
-	const maxPath = 2 + 2*MaxFixRounds + 2 + 1
+	const maxPath = 4 + 3*MaxFixRounds + 1
 	onPath := map[key]bool{}
 	depth := map[key]int{}
 	var longest func(l Loop) int

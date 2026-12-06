@@ -5,6 +5,7 @@ type Step int
 const (
 	StepDesign Step = iota
 	StepImplement
+	StepCI
 	StepReview
 	StepFix
 	StepOpenPR
@@ -12,7 +13,7 @@ const (
 	StepEscalated
 )
 
-var stepNames = [...]string{"design", "implement", "review", "fix", "open-pr", "pr-opened", "escalated"}
+var stepNames = [...]string{"design", "implement", "ci", "review", "fix", "open-pr", "pr-opened", "escalated"}
 
 func (s Step) String() string {
 	if s < 0 || int(s) >= len(stepNames) {
@@ -66,11 +67,16 @@ func Next(l Loop, e Event) Loop {
 			return Loop{Step: StepImplement, Rounds: l.Rounds}
 		}
 	case StepImplement, StepFix:
+		if e == EvDone {
+			return Loop{Step: StepCI, Rounds: l.Rounds}
+		}
+	case StepCI:
+		// Not muse's own test report: its sandbox has no toolchain, so only CI on the pushed commit counts.
 		switch e {
 		case EvTestsPassed:
 			return Loop{Step: StepReview, Rounds: l.Rounds}
 		case EvTestsFailed:
-			return sendBack(l, "tests still fail")
+			return sendBack(l, "CI still fails")
 		}
 	case StepReview:
 		switch e {
