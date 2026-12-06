@@ -153,6 +153,7 @@ kind-config.yaml              kind cluster, ports 3000/9090 on 127.0.0.1
 scripts/00..08                prereqs → cluster → observability → kagent → agents → smoke test → open → remote → terminal
 scripts/09-local-llm.sh       host Ollama + GPU exporter for scribe (optional)
 scripts/lib.sh                shared helpers, loads .env
+scripts/sync-prompts.sh       roll prompts/ out to running agents (also run by the harness loop)
 observability/                Tempo, Loki, kube-prometheus-stack, OTel Collector values, dashboards
 kagent/telemetry-values.yaml  kagent → OTel
 agents/modelconfigs.yaml      4 cloud ModelConfigs
