@@ -1,5 +1,5 @@
-# Not accurate: "You have no tools" below. Harness agents have built-in file/bash tools;
-# the prompts change with the Home Repo work (docs/architecture.md).
+# Not true: "You have no tools" in the prompts below. Harness agents have built-in file/bash tools.
+# Not fixed here: the prompts change with the Home Repo work (docs/architecture.md).
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
 metadata:

@@ -1,4 +1,5 @@
-# conductor = call-and-return via controller MCP; router = one-level subAgent hand-off (docs/architecture.md).
+# Not one mechanism: conductor merges results (controller MCP); router hands off one level (subAgent).
+#   See docs/architecture.md.
 # Not an EgressPolicy: kagent auto-allows RemoteMCPServer hosts (Egress control > Policy generation).
 #   Denials show as 403 in `kubectl logs -n ate-system deploy/atenet-egress -c agentgateway`.
 # Not authenticated: MCP runs insecure by default, so conductor's Sessions belong to admin@kagent.dev.
