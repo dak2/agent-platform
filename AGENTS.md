@@ -32,7 +32,7 @@ Nothing has run on real hardware yet.
   Ignore 0.x material (`kagent.dev/v1alpha2`, `otel.tracing.*`).
 - Check field names against the official docs: https://kagent.dev/docs/kagent/latest/
 - Formats: manifests/values in YAML, setup in numbered idempotent Bash scripts, stateful CLIs in Go.
-- `scripts/check.sh` must pass (gofmt, vet, `go test`, `bash -n`, YAML/JSON parse); CI runs it. Keep `internal/factory` pure (no I/O); it mirrors the planned Lean spec.
+- `scripts/check.sh` must pass (gofmt, vet, `go test`, `bash -n`, YAML/JSON parse); CI runs it. Keep `internal/factory` pure (no I/O); it mirrors the Lean spec in `spec/`. After changing a rule, run `scripts/spec.sh` (needs elan) and commit `spec/vectors`.
 - Prompt text goes in `prompts/<agent>.md`, never inline `systemPrompt` in `agents/*.yaml`
   (`go test ./agents` checks it).
 - Never commit secrets. Keys live in `.env` (gitignored) and become Kubernetes Secrets.

@@ -1,0 +1,6 @@
+{"kind":"build","loops":true}
+{"kind":"design","loops":false}
+{"kind":"review","loops":false}
+{"kind":"research","loops":false}
+{"kind":"critique","loops":false}
+{"kind":"write","loops":false}
