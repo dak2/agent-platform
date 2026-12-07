@@ -27,8 +27,8 @@ claude design → muse implement → muse run tests ─fail→ muse fix ─┐
 - conductor keeps one muse `session_id` per task so fixes reuse the clone.
 
 Gap today: conductor calls each member once and merges the answers. There is no test run and
-no send-back. Running tests also needs a toolchain in the sandbox; the kagent runtime image has
-only bash and git (**Unverified**: custom image or kagent Sandbox).
+no send-back. muse's sandbox runs Go tests on the `kagent-go` Harness image (**Unverified** on
+hardware; see [architecture.md](architecture.md)).
 
 ## Outer loop (system improvement)
 
@@ -87,7 +87,6 @@ The rules above are enforced by the Go orchestrator, and later proven in Lean; s
 ## Open questions
 
 - Eval task set size and cost per run.
-- How to run tests in the sandbox (custom runtime image vs kagent Sandbox).
 - Job host: Kubernetes CronJob calling conductor via MCP, or a host systemd timer.
 
 Docs:

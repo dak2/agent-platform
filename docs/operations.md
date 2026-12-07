@@ -38,6 +38,20 @@ git pull && ./scripts/sync-prompts.sh   # ConfigMap agent-prompts, then waits fo
 The hourly harness loop runs the same sync from `main`, so a merge reaches the cluster within an hour
 without this. Only Sessions created after the sync use the new prompt.
 
+## Update muse's runtime image
+
+A PR that changes `images/muse-runtime/`, `go.mod` or `go.sum` runs workflow `muse-image`: build,
+offline `go vet`/`go test` inside the image, push to GHCR. Copy the digest from the job summary into
+Harness `kagent-go` in `agents/harness.yaml` in the same PR. After merge:
+
+```bash
+kubectl apply -f agents/harness.yaml
+kubectl -n kagent get agent muse -o jsonpath='{.status.workloadImage}'   # new digest
+```
+
+Existing Sessions keep their old image; start a new one. New modules need a rebuild: the sandbox has
+no internet.
+
 ## Talk to agents
 
 ```bash
