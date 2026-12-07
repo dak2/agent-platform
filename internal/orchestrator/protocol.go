@@ -3,14 +3,15 @@ package orchestrator
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/dak2/agent-platform/internal/factory"
 )
 
-type testReport struct {
-	Tests   string `json:"tests"`
-	Summary string `json:"summary"`
+type pushReport struct {
+	Branch string `json:"branch"`
+	SHA    string `json:"sha"`
 }
 
 type reviewReport struct {
@@ -34,18 +35,21 @@ func lastJSONLine(text string, v any) bool {
 	return false
 }
 
-func testEvent(text string) (factory.Event, string) {
-	var r testReport
-	if !lastJSONLine(text, &r) {
-		return factory.EvFailed, ""
+var (
+	shaRe    = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	branchRe = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)
+)
+
+func pushEvent(text, base string) (factory.Event, pushReport) {
+	var r pushReport
+	if !lastJSONLine(text, &r) || !shaRe.MatchString(r.SHA) || !branchRe.MatchString(r.Branch) {
+		return factory.EvFailed, pushReport{}
 	}
-	switch r.Tests {
-	case "pass":
-		return factory.EvTestsPassed, r.Summary
-	case "fail":
-		return factory.EvTestsFailed, r.Summary
+	// Not accept the base branch: CI on main says nothing about muse's change.
+	if r.Branch == base {
+		return factory.EvFailed, pushReport{}
 	}
-	return factory.EvFailed, ""
+	return factory.EvDone, r
 }
 
 func reviewEvent(text string) (factory.Event, []string) {
@@ -74,14 +78,16 @@ func prEvent(text string) (factory.Event, string) {
 	return factory.EvDone, r.PR
 }
 
-const testsFooter = `End your reply with exactly one JSON line: {"tests":"pass"|"fail","summary":"<what changed, branch, test result>"}`
+const pushFooter = `Commit, then push the branch to origin. Do not open a pull request. Do not change .github/: CI results for such branches are not trusted.
+GitHub Actions runs the tests on the pushed commit; failures come back to you.
+End your reply with exactly one JSON line: {"branch":"<branch>","sha":"<full 40-char SHA of the pushed commit>"}`
 
 func designPrompt(task string) string {
 	return fmt.Sprintf("Write a short design for this task: goal, files to change, tests to add, risks.\n\nTask:\n%s", task)
 }
 
 func implementPrompt(task, design string) string {
-	return fmt.Sprintf(`Implement this task on a new feat/<slug> branch in your workspace, then run the tests.
+	return fmt.Sprintf(`Implement this task with tests on a new feat/<slug> branch in your workspace.
 
 Task:
 %s
@@ -89,16 +95,16 @@ Task:
 Design:
 %s
 
-%s`, task, design, testsFooter)
+%s`, task, design, pushFooter)
 }
 
 func fixPrompt(findings []string) string {
-	return fmt.Sprintf(`Fix these findings on the same branch, then run the tests again.
+	return fmt.Sprintf(`Fix these findings on the same branch.
 
 Findings:
 - %s
 
-%s`, strings.Join(findings, "\n- "), testsFooter)
+%s`, strings.Join(findings, "\n- "), pushFooter)
 }
 
 func reviewPrompt(reviewer factory.Agent, task, design, work string) string {
@@ -121,5 +127,12 @@ Implementer's report:
 End your reply with exactly one JSON line: {"verdict":"approve"|"reject","findings":["..."]}`, focus, task, design, work)
 }
 
-const openPRPrompt = `Push the branch and open a pull request against main. Do not merge it.
-End your reply with exactly one JSON line: {"pr":"<pull request URL>"}`
+func openPRPrompt(branch, base string) string {
+	return fmt.Sprintf(`Open a pull request from %s against %s. Do not push new commits and do not merge it.
+End your reply with exactly one JSON line: {"pr":"<pull request URL>"}`, branch, base)
+}
+
+func ciFinding(name, excerpt string) string {
+	// Not raw text in the list: the log is output of muse's code, so fence it as data.
+	return fmt.Sprintf("CI check %q failed. Log tail:\n```\n%s\n```", name, strings.ReplaceAll(excerpt, "```", "'''"))
+}

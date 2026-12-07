@@ -124,7 +124,7 @@ func proposeCmd(args []string) (int, error) {
 		return 0, err
 	}
 	defer c.Close()
-	r := &orchestrator.Runner{Agents: c}
+	r := newRunner(c)
 	var results []orchestrator.Result
 	for _, cl := range picked {
 		// Not start more after the deadline: a cancelled run would be recorded and its evidence spent unworked.

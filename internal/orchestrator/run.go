@@ -2,8 +2,12 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
+	"time"
 
+	"github.com/dak2/agent-platform/internal/ci"
 	"github.com/dak2/agent-platform/internal/factory"
 	"github.com/dak2/agent-platform/internal/kagent"
 )
@@ -38,9 +42,30 @@ const (
 	OutcomeHuman     = "human"
 )
 
+type CI interface {
+	Head(ctx context.Context, branch string) (string, error)
+	Changed(ctx context.Context, base, sha string) ([]string, error)
+	Checks(ctx context.Context, sha string) ([]factory.Check, error)
+	Log(ctx context.Context, id int64) (string, error)
+}
+
 type Runner struct {
 	Agents Invoker
+	CI     CI
+	Base   string
+	// Not wait forever: a workflow that never starts would hold the loop, so a missing result escalates.
+	CIWait time.Duration
+	CIPoll time.Duration
 }
+
+const (
+	ciAgent     = "github-actions"
+	logLines    = 80
+	logBytes    = 6000
+	defaultWait = 30 * time.Minute
+	defaultPoll = 20 * time.Second
+	defaultBase = "main"
+)
 
 func (r *Runner) Run(ctx context.Context, kind factory.Kind, task string) Result {
 	t := factory.Route(kind)
@@ -68,6 +93,7 @@ type run struct {
 	task     string
 	design   string
 	work     string
+	push     pushReport
 	pr       string
 	findings []string
 	sessions map[factory.Agent]string
@@ -81,7 +107,11 @@ func (r *Runner) loop(ctx context.Context, task string) Result {
 	for !l.Step.Terminal() {
 		l = factory.Next(l, s.step(ctx, l.Step))
 	}
-	res := Result{Rounds: l.Rounds, Reason: l.Reason, PR: s.pr, Findings: s.findings, Trace: s.trace, Text: s.work}
+	reason := l.Reason
+	if n := len(s.trace); l.Step == factory.StepEscalated && n > 0 && s.trace[n-1].Error != "" {
+		reason += ": " + s.trace[n-1].Error
+	}
+	res := Result{Rounds: l.Rounds, Reason: reason, PR: s.pr, Findings: s.findings, Trace: s.trace, Text: s.work}
 	res.Outcome = OutcomeEscalated
 	if l.Step == factory.StepPROpened {
 		res.Outcome = OutcomePROpened
@@ -90,8 +120,11 @@ func (r *Runner) loop(ctx context.Context, task string) Result {
 }
 
 func (s *run) step(ctx context.Context, st factory.Step) factory.Event {
-	if st == factory.StepReview {
+	switch st {
+	case factory.StepReview:
 		return s.review(ctx)
+	case factory.StepCI:
+		return s.ci(ctx)
 	}
 	a, _ := factory.StepAgent(st)
 	var msg string
@@ -103,7 +136,7 @@ func (s *run) step(ctx context.Context, st factory.Step) factory.Event {
 	case factory.StepFix:
 		msg = fixPrompt(s.findings)
 	case factory.StepOpenPR:
-		msg = openPRPrompt
+		msg = openPRPrompt(s.push.Branch, s.r.base())
 	}
 	text, err := s.call(ctx, a, msg)
 	e := factory.EvFailed
@@ -115,19 +148,94 @@ func (s *run) step(ctx context.Context, st factory.Step) factory.Event {
 				s.design, e = text, factory.EvDone
 			}
 		case factory.StepImplement, factory.StepFix:
-			var sum string
-			e, sum = testEvent(text)
+			e, s.push = pushEvent(text, s.r.base())
 			s.work = text
-			if e == factory.EvTestsFailed {
-				s.findings = []string{"tests: " + sum}
-				notes = []string{sum}
-			}
 		case factory.StepOpenPR:
 			e, s.pr = prEvent(text)
 		}
 	}
 	s.note(st, a, e, err, notes)
 	return e
+}
+
+func (s *run) ci(ctx context.Context) factory.Event {
+	res, err := s.waitCI(ctx)
+	if err == nil && res.State == factory.CIUntrusted {
+		err = errors.New(res.Reason)
+	}
+	if err != nil {
+		s.note(factory.StepCI, ciAgent, factory.EvFailed, err, nil)
+		return factory.EvFailed
+	}
+	if res.State == factory.CIPassed {
+		s.note(factory.StepCI, ciAgent, factory.EvTestsPassed, nil, nil)
+		return factory.EvTestsPassed
+	}
+	s.findings = nil
+	var notes []string
+	for _, c := range res.Failed {
+		log, err := s.r.CI.Log(ctx, c.ID)
+		if err != nil {
+			// Not escalate: the verdict is known; only the detail is missing.
+			log = "log unavailable: " + err.Error()
+		}
+		s.findings = append(s.findings, ciFinding(c.Name, ci.Excerpt(log, logLines, logBytes)))
+		notes = append(notes, "CI check "+c.Name+" failed on "+s.push.Branch)
+	}
+	s.note(factory.StepCI, ciAgent, factory.EvTestsFailed, nil, notes)
+	return factory.EvTestsFailed
+}
+
+func (s *run) waitCI(ctx context.Context) (factory.CIResult, error) {
+	r := s.r
+	if r.CI == nil {
+		return factory.CIResult{}, errors.New("no CI configured")
+	}
+	sha := s.push.SHA
+	// Not trust the reported SHA alone: muse could name a commit other than its branch head.
+	head, err := r.CI.Head(ctx, s.push.Branch)
+	if err != nil {
+		return factory.CIResult{}, err
+	}
+	if head != sha {
+		return factory.CIResult{}, fmt.Errorf("branch %s head is %s, muse reported %s", s.push.Branch, head, sha)
+	}
+	changed, err := r.CI.Changed(ctx, r.base(), sha)
+	if err != nil {
+		return factory.CIResult{}, err
+	}
+	wait, poll := r.CIWait, r.CIPoll
+	if wait <= 0 {
+		wait = defaultWait
+	}
+	if poll <= 0 {
+		poll = defaultPoll
+	}
+	deadline := time.NewTimer(wait)
+	defer deadline.Stop()
+	for {
+		checks, err := r.CI.Checks(ctx, sha)
+		if err != nil {
+			return factory.CIResult{}, err
+		}
+		if res := factory.CIVerdict(checks, changed); res.State != factory.CIPending {
+			return res, nil
+		}
+		select {
+		case <-ctx.Done():
+			return factory.CIResult{}, ctx.Err()
+		case <-deadline.C:
+			return factory.CIResult{}, fmt.Errorf("no CI result for %s within %s", sha, wait)
+		case <-time.After(poll):
+		}
+	}
+}
+
+func (r *Runner) base() string {
+	if r.Base == "" {
+		return defaultBase
+	}
+	return r.Base
 }
 
 func (s *run) review(ctx context.Context) factory.Event {

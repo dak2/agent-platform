@@ -46,8 +46,8 @@ collect ─→ analyze ─→ propose PR ─→ eval ─→ merge (auto or human
 | Watch | Re-run eval after merge; auto-revert if the score drops |
 
 The eval task set is a fixed list of tasks with machine-checkable pass criteria (tests, expected
-output). Runs on the desktop (self-hosted runner or the platform itself), because GitHub-hosted CI
-cannot reach the cluster.
+output). Runs on the desktop (the platform itself, not a self-hosted runner: the repo goes public), because
+GitHub-hosted CI cannot reach the cluster. Code tests run in GitHub Actions ([orchestrator.md](orchestrator.md#ci-step)).
 
 Automated as the Harness Optimization Loop: [harness-loop.md](harness-loop.md).
 
