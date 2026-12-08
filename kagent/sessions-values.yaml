@@ -1,0 +1,5 @@
+# Not the default 604800s: kagent deletes a Session and its history after 7 idle days. 0s disables that worker.
+#   https://github.com/kagent-dev/kagent/blob/v1.0.1/docs/architecture/runtime-and-lifecycle.md#idle-expiration
+config:
+  sessions:
+    idleTtl: 0s

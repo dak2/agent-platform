@@ -27,6 +27,18 @@ Gotchas:
 - A Session freezes its config at creation. After changing a ModelConfig, telemetry or AgentTemplate,
   start a new Session (`kagent-chat <agent> --new`).
 
+## Session history
+
+History lives in `~/.local/share/agent-platform/volumes` and survives `kind delete cluster`.
+Back it up with the cluster stopped (`docker stop agents-control-plane`), or the copy may be torn.
+
+```bash
+kagent agent session delete <id>            # purge one Session (history and snapshot); --force if a turn is running
+rm -rf ~/.local/share/agent-platform/volumes # purge everything; only with the cluster deleted
+```
+
+A cluster made before this volume existed loses history on delete; `01` warns. Recreate it to fix.
+
 ## Change a prompt
 
 Edit `prompts/<agent>.md`, merge to `main`, then roll it out:

@@ -9,7 +9,7 @@ Status labels: **Decided** (in the repo), **Planned** (agreed, not built), **Pro
 Ubuntu desktop (Docker, RTX 5070 Ti 12GB)
 ├─ kind cluster "agents" (kindest/node:v1.37.0, 1 node)
 │  ├─ ate-system : Agent Substrate (gVisor sandboxes, RustFS, atelet, egress gateway)
-│  ├─ kagent     : controller, UI, dev PostgreSQL
+│  ├─ kagent     : controller, UI, dev PostgreSQL (data on the host, see Session history)
 │  │   ├─ ModelConfig  claude / gemini / grok / muse / local
 │  │   ├─ Harness      kagent-native (release runtime), kagent-go (+ Go, for claude/router)
 │  │   ├─ Agent        claude / claude-reviewer / gemini / grok-bot / scribe
@@ -149,6 +149,20 @@ Remote terminals reach it by logging in to the desktop first.
 `kagent-chat` stores the session id from `structuredContent.session_id` in
 `~/.local/state/kagent-chat/` so router hand-offs continue in the same session.
 It sends `X-User-Id: admin@kagent.dev` by default (same as kagent CLI and UI).
+
+## Session history (Decided, Unverified)
+
+Kept forever; purged only on request. Same as most agent frameworks: raw history in a database,
+deleted explicitly.
+
+| What | Where | Lifetime |
+|---|---|---|
+| Messages and task events (kagent + Substrate rows) | bundled PostgreSQL → `$VOLUMES_DIR/postgres` on the host | Forever: `config.sessions.idleTtl: 0s` |
+| Sandbox snapshots (`/data/workspace`, runtime state) | RustFS bucket `ate-snapshots` → `$VOLUMES_DIR/rustfs` | Same as its Session |
+
+`$VOLUMES_DIR` defaults to `~/.local/share/agent-platform/volumes`, bind-mounted into the kind node and
+pre-bound to the installer's PVCs (`kagent/persistent-volumes.yaml`), so `kind delete cluster` keeps it.
+Each Session belongs to one agent; agents never share one. Long-term memory (pgvector) stays off.
 
 ## Security
 

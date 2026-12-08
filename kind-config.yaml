@@ -11,3 +11,8 @@ nodes:
       - containerPort: 30090   # Prometheus
         hostPort: 9090
         listenAddress: 127.0.0.1
+    # Not node-local storage: Session history must outlive `kind delete cluster`.
+    # Not a literal path: kind does not expand variables, so 01-cluster.sh fills in ${VOLUMES_DIR}.
+    extraMounts:
+      - hostPath: ${VOLUMES_DIR}
+        containerPath: /var/agent-platform
