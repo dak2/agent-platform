@@ -5,7 +5,7 @@ metadata:
   name: claude
   namespace: kagent
 spec:
-  description: Architect and reviewer. Requirements, design decisions, code review, final quality verdict
+  description: Designer and implementer. Requirements, design, code, tests and fixes; the only agent allowed to push
   modelConfig:
     name: claude
   systemPromptFrom:
@@ -21,6 +21,33 @@ spec:
   template:
     ref:
       name: claude
+  # Not kagent-native: claude runs the tests in its sandbox, which needs Go.
+  harnessRef:
+    name: kagent-go
+---
+# Not the claude agent: a reviewer that shares the author's session would grade its own work.
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: claude-reviewer
+  namespace: kagent
+spec:
+  description: Reviewer on the claude model. Reviews designs and code it did not write; never writes or pushes
+  modelConfig:
+    name: claude
+  systemPromptFrom:
+    name: agent-prompts
+    key: claude-reviewer.md
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: claude-reviewer
+  namespace: kagent
+spec:
+  template:
+    ref:
+      name: claude-reviewer
   harnessRef:
     name: kagent-native
 ---
@@ -30,7 +57,7 @@ metadata:
   name: gemini
   namespace: kagent
 spec:
-  description: Researcher and reader. Summarizes long docs, logs, specs and diffs
+  description: Researcher and reviewer. Summarizes long docs, logs, specs and diffs; reviews code it did not write
   modelConfig:
     name: gemini
   systemPromptFrom:
@@ -55,7 +82,7 @@ metadata:
   name: grok-bot
   namespace: kagent
 spec:
-  description: Critic. Proposes alternatives; finds holes, edge cases and security problems in designs and code
+  description: Critic and reviewer. Proposes alternatives; finds holes, edge cases and security problems in designs and code
   modelConfig:
     name: grok
   systemPromptFrom:
@@ -73,28 +100,3 @@ spec:
       name: grok-bot
   harnessRef:
     name: kagent-native
----
-apiVersion: api.kagent.dev/v1alpha3
-kind: AgentTemplate
-metadata:
-  name: muse
-  namespace: kagent
-spec:
-  description: Implementer. Writes code, tests and patches from a spec
-  modelConfig:
-    name: muse
-  systemPromptFrom:
-    name: agent-prompts
-    key: muse.md
----
-apiVersion: api.kagent.dev/v1alpha3
-kind: Agent
-metadata:
-  name: muse
-  namespace: kagent
-spec:
-  template:
-    ref:
-      name: muse
-  harnessRef:
-    name: kagent-go

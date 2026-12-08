@@ -14,7 +14,7 @@ func TestClassify(t *testing.T) {
 		want  MergeMode
 	}{
 		{"skill", []string{"skills/git/SKILL.md"}, ok, MergeAuto},
-		{"prompt", []string{"prompts/muse.md"}, ok, MergeAuto},
+		{"prompt", []string{"prompts/claude.md"}, ok, MergeAuto},
 		{"agents md", []string{"AGENTS.md"}, ok, MergeAuto},
 		{"dashboard", []string{"observability/dashboards/agents-overview.json"}, ok, MergeAuto},
 		{"mixed allow", []string{"skills/a.md", "prompts/claude.md"}, Eval{Ran: true, Before: 0.5, After: 0.9}, MergeAuto},
@@ -29,8 +29,8 @@ func TestClassify(t *testing.T) {
 		{"one bad path", []string{"skills/a.md", "agents/agents.yaml"}, ok, MergeHuman},
 		{"unlisted path", []string{"README.md"}, ok, MergeHuman},
 		{"go code", []string{"internal/orchestrator/run.go"}, ok, MergeHuman},
-		{"prompt yaml", []string{"prompts/muse.yaml"}, ok, MergeHuman},
-		{"nested prompt", []string{"prompts/x/muse.md"}, ok, MergeHuman},
+		{"prompt yaml", []string{"prompts/claude.yaml"}, ok, MergeHuman},
+		{"nested prompt", []string{"prompts/x/claude.md"}, ok, MergeHuman},
 		{"skills dir itself", []string{"skills"}, ok, MergeHuman},
 		{"prefix trick", []string{"skills-evil/a.md"}, ok, MergeHuman},
 		{"case trick", []string{"agents.md"}, ok, MergeHuman},

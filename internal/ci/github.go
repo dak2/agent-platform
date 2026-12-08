@@ -30,7 +30,7 @@ func (g *GitHub) Head(ctx context.Context, branch string) (string, error) {
 	return b.Commit.SHA, err
 }
 
-// Not the PR files list: the loop checks CI before muse opens the PR.
+// Not the PR files list: the loop checks CI before claude opens the PR.
 func (g *GitHub) Changed(ctx context.Context, base, sha string) ([]string, error) {
 	var c struct {
 		Files []struct {
@@ -101,7 +101,7 @@ func escapeRef(ref string) string {
 
 var stamp = regexp.MustCompile(`^\d{4}-\d\d-\d\dT[\d:.]+Z `)
 
-// Not the whole log: it would swamp muse's context; the failure is near the end.
+// Not the whole log: it would swamp claude's context; the failure is near the end.
 func Excerpt(log string, maxLines, maxBytes int) string {
 	lines := strings.Split(strings.TrimRight(log, "\n"), "\n")
 	if len(lines) > maxLines {

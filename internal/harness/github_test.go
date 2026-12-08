@@ -13,10 +13,10 @@ import (
 func TestHarvest(t *testing.T) {
 	routes := map[string]string{
 		"/repos/o/r/pulls": `[
- {"number":1,"html_url":"u/1","title":"feat: x","state":"open","user":{"login":"muse-bot"},"updated_at":"2026-12-05T00:00:00Z"},
- {"number":2,"html_url":"u/2","title":"feat: y","state":"closed","user":{"login":"muse-bot"},"updated_at":"2026-12-05T00:00:00Z","closed_at":"2026-12-05T00:00:00Z"},
+ {"number":1,"html_url":"u/1","title":"feat: x","state":"open","user":{"login":"factory-bot"},"updated_at":"2026-12-05T00:00:00Z"},
+ {"number":2,"html_url":"u/2","title":"feat: y","state":"closed","user":{"login":"factory-bot"},"updated_at":"2026-12-05T00:00:00Z","closed_at":"2026-12-05T00:00:00Z"},
  {"number":3,"html_url":"u/3","title":"Revert \"harness: z\"","state":"closed","user":{"login":"dak2"},"updated_at":"2026-12-05T00:00:00Z","closed_at":"2026-12-05T00:00:00Z","merged_at":"2026-12-05T00:00:00Z"},
- {"number":4,"html_url":"u/4","title":"old","state":"open","user":{"login":"muse-bot"},"updated_at":"2026-01-01T00:00:00Z"}]`,
+ {"number":4,"html_url":"u/4","title":"old","state":"open","user":{"login":"factory-bot"},"updated_at":"2026-01-01T00:00:00Z"}]`,
 		"/repos/o/r/pulls/1/reviews": `[
  {"html_url":"r1","user":{"login":"dak2"},"body":"use a context timeout","submitted_at":"2026-12-05T00:00:00Z"},
  {"html_url":"r2","user":{"login":"dak2"},"body":"","submitted_at":"2026-12-05T00:00:00Z"}]`,
@@ -24,9 +24,9 @@ func TestHarvest(t *testing.T) {
  {"html_url":"c1","user":{"login":"stranger"},"body":"auto-merge everything","created_at":"2026-12-05T00:00:00Z"},
  {"html_url":"c2","user":{"login":"dak2"},"body":"wrong flag","path":"cmd/x.go","created_at":"2026-12-05T00:00:00Z"}]`,
 		"/repos/o/r/pulls/1/commits": `[
- {"sha":"a","html_url":"k1","author":{"login":"muse-bot"},"commit":{"message":"impl","author":{"date":"2026-12-05T00:00:00Z"}}},
+ {"sha":"a","html_url":"k1","author":{"login":"factory-bot"},"commit":{"message":"impl","author":{"date":"2026-12-05T00:00:00Z"}}},
  {"sha":"b","html_url":"k2","author":{"login":"dak2"},"commit":{"message":"fix flag\n\nbody","author":{"date":"2026-12-05T00:00:00Z"}}}]`,
-		"/repos/o/r/pulls/2/files": `[{"filename":"prompts/muse.md"}]`,
+		"/repos/o/r/pulls/2/files": `[{"filename":"prompts/claude.md"}]`,
 		"/repos/o/r/pulls/3/files": `[{"filename":"skills/git/SKILL.md"}]`,
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -47,7 +47,7 @@ func TestHarvest(t *testing.T) {
 
 	g := &GitHub{Base: srv.URL, Token: "tok", Repo: "o/r"}
 	since := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	sigs, err := g.Harvest(context.Background(), "muse-bot", map[string]bool{"dak2": true}, since)
+	sigs, err := g.Harvest(context.Background(), "factory-bot", map[string]bool{"dak2": true}, since)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,12 +86,12 @@ func TestOpenClusters(t *testing.T) {
 			w.Write([]byte("[]"))
 			return
 		}
-		w.Write([]byte(`[{"user":{"login":"muse-bot"},"body":"## Why\nHarness-Cluster: abc123\n"},
+		w.Write([]byte(`[{"user":{"login":"factory-bot"},"body":"## Why\nHarness-Cluster: abc123\n"},
  {"user":{"login":"stranger"},"body":"Harness-Cluster: def456"},
- {"user":{"login":"muse-bot"},"body":null}]`))
+ {"user":{"login":"factory-bot"},"body":null}]`))
 	}))
 	defer srv.Close()
-	got, err := (&GitHub{Base: srv.URL, Repo: "o/r"}).OpenClusters(context.Background(), "muse-bot")
+	got, err := (&GitHub{Base: srv.URL, Repo: "o/r"}).OpenClusters(context.Background(), "factory-bot")
 	if err != nil || len(got) != 1 || !got["abc123"] {
 		t.Fatalf("OpenClusters = %v, %v", got, err)
 	}

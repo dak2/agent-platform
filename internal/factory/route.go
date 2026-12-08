@@ -3,15 +3,15 @@ package factory
 type Agent string
 
 const (
-	Claude  Agent = "claude"
-	Gemini  Agent = "gemini"
-	Muse    Agent = "muse"
-	GrokBot Agent = "grok-bot"
-	Scribe  Agent = "scribe"
+	Claude         Agent = "claude"
+	ClaudeReviewer Agent = "claude-reviewer"
+	Gemini         Agent = "gemini"
+	GrokBot        Agent = "grok-bot"
+	Scribe         Agent = "scribe"
 )
 
 // Not conductor or router: calling a front end from the control plane would loop.
-var Members = []Agent{Claude, Gemini, Muse, GrokBot, Scribe}
+var Members = []Agent{Claude, ClaudeReviewer, Gemini, GrokBot, Scribe}
 
 type Kind string
 
@@ -35,10 +35,13 @@ type Target struct {
 func Route(k Kind) Target {
 	switch k {
 	case KindBuild:
-		// Not route straight to muse: code reaches a PR only through tests and review.
+		// Not a single claude call: code reaches a PR only through tests and review.
 		return Target{Agent: Claude, Loop: true}
-	case KindDesign, KindReview:
+	case KindDesign:
 		return Target{Agent: Claude}
+	case KindReview:
+		// Not claude: it writes the factory's code, so a review there could be of its own work.
+		return Target{Agent: ClaudeReviewer}
 	case KindResearch:
 		return Target{Agent: Gemini}
 	case KindCritique:
@@ -49,15 +52,14 @@ func Route(k Kind) Target {
 	return Target{Human: true}
 }
 
-var Reviewers = []Agent{GrokBot, Claude}
+// Not claude: it wrote the change; claude-reviewer is the same model in its own agent and session.
+var Reviewers = []Agent{GrokBot, Gemini, ClaudeReviewer}
 
 func StepAgent(s Step) (a Agent, ok bool) {
 	switch s {
-	case StepDesign:
+	case StepDesign, StepImplement, StepFix, StepOpenPR:
+		// Not any other agent: claude is the only one with GitHub write (P5).
 		return Claude, true
-	case StepImplement, StepFix, StepOpenPR:
-		// Not any other agent: muse is the only one with GitHub write (P5).
-		return Muse, true
 	}
 	return "", false
 }

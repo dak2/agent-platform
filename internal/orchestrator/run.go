@@ -192,13 +192,14 @@ func (s *run) waitCI(ctx context.Context) (factory.CIResult, error) {
 		return factory.CIResult{}, errors.New("no CI configured")
 	}
 	sha := s.push.SHA
-	// Not trust the reported SHA alone: muse could name a commit other than its branch head.
+	// Not trust the reported SHA alone: the pusher could name a commit other than its branch head.
 	head, err := r.CI.Head(ctx, s.push.Branch)
 	if err != nil {
 		return factory.CIResult{}, err
 	}
 	if head != sha {
-		return factory.CIResult{}, fmt.Errorf("branch %s head is %s, muse reported %s", s.push.Branch, head, sha)
+		pusher, _ := factory.StepAgent(factory.StepImplement)
+		return factory.CIResult{}, fmt.Errorf("branch %s head is %s, %s reported %s", s.push.Branch, head, pusher, sha)
 	}
 	changed, err := r.CI.Changed(ctx, r.base(), sha)
 	if err != nil {
@@ -262,7 +263,7 @@ func (s *run) review(ctx context.Context) factory.Event {
 }
 
 func (s *run) call(ctx context.Context, a factory.Agent, msg string) (string, error) {
-	// Not a new session per call: muse must reuse its clone, reviewers their context.
+	// Not a new session per call: claude must reuse its clone, reviewers their context.
 	rep, err := s.r.Agents.Invoke(ctx, string(a), s.sessions[a], msg)
 	if err != nil {
 		return "", err

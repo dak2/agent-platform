@@ -22,9 +22,9 @@ metadata:
   name: conductor
   namespace: kagent
 spec:
-  description: Orchestrator. Splits work across specialists and merges their results
+  description: Orchestrator. Splits work across members and relays their decisions; never judges itself
   modelConfig:
-    name: claude
+    name: muse
   tools:
     - mcp:
         server:
@@ -59,20 +59,25 @@ metadata:
   name: router
   namespace: kagent
 spec:
-  description: Front desk. Hands the conversation to the best specialist
+  description: Front desk. Hands the conversation to the best member; never answers substance itself
   modelConfig:
-    name: claude
+    name: muse
   tools:
     - subAgent:
+        name: claude
+        description: Designer and implementer. Requirements, design, trade-offs, writing or changing code, fixing bugs.
+        templateRef:
+          name: claude
+    - subAgent:
+        name: claude-reviewer
+        description: Reviewer. Reviewing code, designs or plans for correctness, clarity and fit to the requirements.
+        templateRef:
+          name: claude-reviewer
+    - subAgent:
         name: gemini
-        description: Researcher. Reading and summarizing long docs, logs, specs or diffs; comparing options; triaging errors.
+        description: Researcher and reviewer. Reading and summarizing long docs, logs, specs or diffs; comparing options; triaging errors.
         templateRef:
           name: gemini
-    - subAgent:
-        name: muse
-        description: Implementer. Writing code, tests or patches from a clear spec; fixing a specific bug.
-        templateRef:
-          name: muse
     - subAgent:
         name: grok-bot
         description: Critic. Attacking a design or code for bugs, edge cases and security problems; proposing alternatives.
@@ -96,6 +101,6 @@ spec:
   template:
     ref:
       name: router
-  # Not kagent-native: subAgents run in the router's Actor, so muse needs Go here too.
+  # Not kagent-native: subAgents run in the router's Actor, so claude needs Go here too.
   harnessRef:
     name: kagent-go

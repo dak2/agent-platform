@@ -23,7 +23,7 @@ generated config as written; that is the trusted base.
 | P2 | Protected changes need a human | A PR touching permissions, the eval set, the merge policy or `spec/` is never auto-merged, by any path |
 | P3 | No self-relaxation | Follows from P2: the loop cannot change its own pass criteria or rules |
 | P4 | Auto-merge never lowers score | Auto-merge only if `scoreAfter ≥ scoreBefore` |
-| P5 | Push is muse only | Only muse holds GitHub write; a subAgent hand-off never widens permissions (subAgents share the parent's Actor and egress, so the router has none to pass) |
+| P5 | Push is claude only | Only claude, invoked as a root agent, holds GitHub write; a subAgent hand-off never widens permissions (subAgents share the parent's Actor and egress, so claude reached through the router has none) |
 | P6 | Routing is total | Every request goes to exactly one agent or back to a human |
 
 Lean functions are total by default, which gives P6 almost for free.

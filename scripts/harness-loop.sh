@@ -4,7 +4,7 @@
 source "$(dirname "$0")/lib.sh"
 need git; need gh; need jq; need go; need kubectl
 
-: "${FACTORY_BOT:?muse GitHub login}" "${FACTORY_HUMANS:?comma-separated human logins}"
+: "${FACTORY_BOT:?claude GitHub login}" "${FACTORY_HUMANS:?comma-separated human logins}"
 REPO="${GITHUB_REPOSITORY:-dak2/agent-platform}"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/agent-platform"
 WORK="$STATE/harness"

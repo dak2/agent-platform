@@ -16,9 +16,10 @@ func Signals(res Result, runID string, now time.Time) []ledger.Signal {
 	for _, r := range res.Trace {
 		switch r.Event {
 		case factory.EvTestsFailed.String():
-			// Not the CI runner as agent: the failing code is muse's, so its prompt is what to improve.
+			// Not the CI runner as agent: the failing code is the implementer's, so its prompt is what to improve.
+			author, _ := factory.StepAgent(factory.StepImplement)
 			for _, n := range r.Notes {
-				add(factory.SigTestFail, string(factory.Muse), r.Step, n)
+				add(factory.SigTestFail, string(author), r.Step, n)
 			}
 		case factory.EvRejected.String():
 			// Not one signal per review: each finding may have a different root cause.

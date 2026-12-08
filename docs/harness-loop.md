@@ -14,7 +14,7 @@ prompts, skills, AGENTS.md facts, thresholds. Within the merge policy those PRs 
 inner loops ─┐                                       ┌─ auto (Gate) ─→ merge ─→ watch ─┬─ ok
              ├→ ledger ─→ cluster ─→ propose (build) ┤                                  └─ revert
 GitHub ──────┘   (JSONL)   (repeats    loop: claude, └─ human ─→ CODEOWNERS review
- humans' reviews,          only)       muse, reviewers
+ humans' reviews,          only)       reviewers
  fixes, closes, reverts
 ```
 
@@ -26,7 +26,7 @@ Eval results are cached per (eval set, SHA), so a pass with no new commits runs 
 | Capture (loop) | `orchestrator run` | Appends test failures, review findings and escalations to the ledger |
 | Capture (human) | `orchestrator harvest` | From PRs by `FACTORY_BOT`: reviews, comments and commits by `FACTORY_HUMANS`, closed-unmerged PRs; merged `Revert "..."` PRs by anyone |
 | Cluster | `orchestrator propose -dry-run` | Groups similar signals by word overlap; keeps clusters seen in ≥2 tasks/PRs with weight ≥3 |
-| Propose | `orchestrator propose` | Runs one `build` inner loop per cluster (no cap) with the evidence; muse opens a `harness:` PR |
+| Propose | `orchestrator propose` | Runs one `build` inner loop per cluster (no cap) with the evidence; claude opens a `harness:` PR |
 | Eval | `eval/run <dir>` | Human-owned. Prints `{"tasks":{"<id>":true\|false}}` for a checkout |
 | Gate | `orchestrator gate` | Merge mode: `Classify` plus the rules below |
 | Merge | script | Squash-merge pinned to the evaluated SHA; posts status `eval` |
@@ -36,7 +36,7 @@ Eval results are cached per (eval set, SHA), so a pass with no new commits runs 
 Setup on the desktop (after Phase 0 and 4):
 
 ```bash
-# .env: FACTORY_BOT=<muse GitHub login>, FACTORY_HUMANS=dak2; gh must be logged in
+# .env: FACTORY_BOT=<claude GitHub login>, FACTORY_HUMANS=dak2; gh must be logged in
 cp systemd/harness-loop.{service,timer} ~/.config/systemd/user/
 systemctl --user enable --now harness-loop.timer
 scripts/harness-loop.sh            # one pass now

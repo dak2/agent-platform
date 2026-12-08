@@ -11,9 +11,9 @@ Ubuntu desktop (Docker, RTX 5070 Ti 12GB)
 │  ├─ ate-system : Agent Substrate (gVisor sandboxes, RustFS, atelet, egress gateway)
 │  ├─ kagent     : controller, UI, dev PostgreSQL
 │  │   ├─ ModelConfig  claude / gemini / grok / muse / local
-│  │   ├─ Harness      kagent-native (release runtime), kagent-go (+ Go, for muse/router)
-│  │   ├─ Agent        claude / gemini / grok-bot / muse / scribe
-│  │   └─ Agent        conductor (call and merge) / router (hand-off)
+│  │   ├─ Harness      kagent-native (release runtime), kagent-go (+ Go, for claude/router)
+│  │   ├─ Agent        claude / claude-reviewer / gemini / grok-bot / scribe
+│  │   └─ Agent        conductor (call and merge) / router (hand-off), both on muse
 │  ├─ telemetry  : OTel Collector → Tempo (traces) / Loki (logs) / Prometheus (metrics) → Grafana
 │  └─ llm        : Service ollama → EndpointSlice → host Ollama
 └─ host
@@ -30,26 +30,27 @@ kagent 1.0 needs Kubernetes 1.37+ and kind v0.32+. API group is `api.kagent.dev/
 
 | Agent | Model | Provider in kagent | Role |
 |---|---|---|---|
-| claude | `claude-sonnet-5-5` | `Anthropic` | Design and review; final quality call |
-| gemini | `gemini-3.8-flash` | `Gemini` | Research: long docs, logs, diffs, comparisons |
-| muse | `muse-spark-1.3` | `OpenAI` + `baseUrl: https://api.meta.ai/v1` | Implementation: code, tests, patches |
-| grok-bot | `grok-4.7` | `OpenAI` + `baseUrl: https://api.x.ai/v1` | Critic: bugs, edge cases, security, alternatives |
+| claude | `claude-opus-5-5` | `Anthropic` | Design and implementation: code, tests, fixes; the only agent allowed to push |
+| claude-reviewer | `claude-opus-5-5` (same ModelConfig) | `Anthropic` | Review in its own agent and session; settles disagreements; never writes or pushes |
+| gemini | `gemini-3.8-flash` | `Gemini` | Research and review: long docs, logs, diffs, comparisons |
+| grok-bot | `grok-4.7` | `OpenAI` + `baseUrl: https://api.x.ai/v1` | Critic and reviewer: bugs, edge cases, security, alternatives |
+| muse (conductor, router) | `muse-spark-1.3` | `OpenAI` + `baseUrl: https://api.meta.ai/v1` | Orchestrator: coordinates only; asks a member for every decision |
 | scribe (Unverified) | `qwen3.5:9b` on host Ollama | `Ollama` | Cheap text work: docs, commit/PR text, conversion, translation |
 
 xAI and Meta are not kagent providers, so they use the OpenAI-compatible client.
-All agents use the `kagent-native` Harness except muse and router, which use `kagent-go` (see below). Grok's web/X search is a server-side xAI tool and
+All agents use the `kagent-native` Harness except claude and router, which use `kagent-go` (see below). Grok's web/X search is a server-side xAI tool and
 is not available through this path.
 
 Built-in tools: kagent-harness agents already have `bash`, `read_file`, `write_file`, `edit_file`,
 `list_files`, `grep_file` in `/data/workspace`. The prompts say so. Without egress or credentials
 the tools only reach the sandbox. The release runtime image has bash and git but no language toolchains.
 
-muse runtime (**Unverified** on hardware): Harness `kagent-go` sets `spec.workload.image` to
+Go runtime (**Unverified** on hardware): Harness `kagent-go` sets `spec.workload.image` to
 `ghcr.io/dak2/agent-platform/muse-runtime@sha256:…`, built from `images/muse-runtime/Dockerfile`:
-kagent's own 1.0.1 runtime image (`golang-adk`) plus Go, so muse can run `scripts/check.sh` (or
+kagent's own 1.0.1 runtime image (`golang-adk`) plus Go, so claude can run `scripts/check.sh` (or
 `go test`) before reporting. Agents have no internet, so the image carries a module cache for
 this repo's `go.mod` and sets `GOPROXY=off`. router uses it too because subAgents run in the root's
-Actor. CI stays the authoritative test gate; muse's run is fast feedback.
+Actor. CI stays the authoritative test gate; claude's run is fast feedback.
 
 Prompts: each AgentTemplate loads its text with `systemPromptFrom` from ConfigMap `agent-prompts`,
 key `<agent>.md`, built from `prompts/` by `apply_prompts` in `scripts/lib.sh`. Prompt text is
@@ -84,10 +85,11 @@ https://kagent.dev/docs/kagent/latest/agents/egress-policies/ , https://docs.oll
 ## Orchestration (Decided)
 
 ```
-       conductor (claude)                    router (claude)
-  calls members, merges results         hands the conversation to one member
+       conductor (muse)                      router (muse)
+  calls members, relays their decisions  hands the conversation to one member
    │ invoke_agent via controller MCP       │ subAgent (official)
- claude gemini grok-bot muse scribe     gemini grok-bot muse scribe
+ claude claude-reviewer gemini          claude claude-reviewer gemini
+ grok-bot scribe                        grok-bot scribe
 ```
 
 | | conductor | router |
@@ -99,14 +101,17 @@ https://kagent.dev/docs/kagent/latest/agents/egress-policies/ , https://docs.oll
 
 conductor default flows:
 
-- Build: (gemini if long input) → claude design → muse implement → grok-bot attack → muse fix
-- Review: claude and grok-bot in parallel → conductor dedupes
-- Incident: gemini triages logs → muse fixes (claude if it is a design issue)
+- Build: (gemini if long input) → claude design and implement → grok-bot, gemini and claude-reviewer review → claude fix
+- Review: grok-bot, gemini and claude-reviewer in parallel → conductor dedupes
+- Incident: gemini triages logs → claude fixes
 - Compare options: gemini compares → claude recommends → grok-bot argues back
 - Docs for a change: scribe drafts → claude checks facts if it matters
 - Simple text work: scribe alone (preferred over cloud members because it is free)
 
-Max 6 calls per turn. RemoteMCPServer `timeout: 300s` because calls run one after another.
+muse coordinates only: it never decides. Which pipeline is asked of claude; who is right in a disagreement
+is asked of claude-reviewer, which never writes the work (gemini if claude-reviewer is a side).
+muse answers itself only when no judgment is involved (greetings, the member list).
+Max 8 calls per turn. RemoteMCPServer `timeout: 300s` because calls run one after another.
 The controller MCP has no auth (OSS default); conductor is limited by its tool list and prompt only.
 conductor does not loop yet (no test runs, no send-back); see [self-improvement.md](self-improvement.md).
 The Go orchestrator ([orchestrator.md](orchestrator.md)) runs the inner loop with send-back, routing and the
@@ -150,7 +155,7 @@ It sends `X-User-Id: admin@kagent.dev` by default (same as kagent CLI and UI).
 - Secrets: `.env` (gitignored) → Kubernetes Secrets by `04-agents.sh`. Never in the repo.
 - Sandboxes: gVisor; egress denied by default. Model and MCP endpoints are allowed automatically.
 - Planned (Home Repo): per-agent `EgressPolicy` with credentials injected by the egress gateway.
-  Only muse gets GitHub write. `main` protected by a ruleset; humans merge.
+  Only claude gets GitHub write, and only as a root agent (P5 in [formal-spec.md](formal-spec.md)). `main` protected by a ruleset; humans merge.
 
 ## Repository layout
 
@@ -165,9 +170,9 @@ observability/                Tempo, Loki, kube-prometheus-stack, OTel Collector
 kagent/telemetry-values.yaml  kagent → OTel
 agents/modelconfigs.yaml      4 cloud ModelConfigs
 agents/local-llm.yaml         scribe: Service llm/ollama, ModelConfig local, agent
-agents/harness.yaml           Harnesses: kagent-native, kagent-go (muse image)
-images/muse-runtime/          muse runtime image (built and pushed by .github/workflows/muse-image.yml)
-agents/agents.yaml            4 member agents
+agents/harness.yaml           Harnesses: kagent-native, kagent-go (Go runtime image)
+images/muse-runtime/          Go runtime image for claude/router (built and pushed by .github/workflows/muse-image.yml)
+agents/agents.yaml            4 member agents (claude, claude-reviewer, gemini, grok-bot)
 agents/orchestration.yaml     conductor, router
 agents/prompts_test.go        guard: every AgentTemplate loads a prompts/ file, no inline prompts
 prompts/<agent>.md            system prompt text, one file per agent (ConfigMap agent-prompts)

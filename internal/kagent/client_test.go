@@ -58,20 +58,20 @@ func TestInvokeOverMCP(t *testing.T) {
 	}
 	defer c.Close()
 
-	r, err := c.Invoke(ctx, "muse", "", "hello")
+	r, err := c.Invoke(ctx, "claude", "", "hello")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if r.SessionID != "s-123" || r.Text != "hi" || r.State != "TASK_STATE_COMPLETED" {
 		t.Errorf("reply: %+v", r)
 	}
-	if _, err := c.Invoke(ctx, "muse", r.SessionID, "again"); err != nil {
+	if _, err := c.Invoke(ctx, "claude", r.SessionID, "again"); err != nil {
 		t.Fatal(err)
 	}
 
 	first, second := f.args[0], f.args[1]
 	agent, _ := first["agent"].(map[string]any)
-	if agent["namespace"] != "kagent" || agent["name"] != "muse" || first["session_id"] != nil || first["message"] != "hello" {
+	if agent["namespace"] != "kagent" || agent["name"] != "claude" || first["session_id"] != nil || first["message"] != "hello" {
 		t.Errorf("first call args: %v", first)
 	}
 	if second["session_id"] != "s-123" || second["agent"] != nil {
