@@ -18,6 +18,7 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 10 | Go orchestrator reaches `127.0.0.1:8083/mcp` (initialize handshake, `invoke_agent` reply has `structuredContent.session_id`) and members end replies with the JSON line ([orchestrator.md](orchestrator.md)) | Adjust `kagent.ParseReply` or step prompts |
 | 11 | `sync-prompts.sh` gets a new ready revision per affected Agent (ConfigMap edit plus a template annotation; docs do not say which one triggers the rebuild) | Touch a spec field of the AgentTemplate instead of an annotation |
 | 12 | claude's Actor starts on `kagent-go` (extended runtime image) and runs `scripts/check.sh` offline (gVisor, `/tmp` exec, writable `$HOME`) | Set `GOTMPDIR`/`GOCACHE` under `/data/workspace`; else move claude back to `kagent-native` and rely on CI |
+| 13 | `kagent-postgresql` and `rustfs-data` bind to `agent-platform-*` PVs, and after `kind delete cluster` + `01`–`04` old Sessions are listed and resume | Fix the PV `storageClassName` / `claimRef`. If Sessions list but do not resume, history is still readable in PostgreSQL |
 
 ## Phases
 

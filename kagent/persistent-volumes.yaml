@@ -1,0 +1,39 @@
+# Not the dynamic local-path PVs `kagent install` gets: they live in the kind node container, so
+#   `kind delete cluster` drops all Session history. These sit on the host via kind-config.yaml extraMounts.
+# Not without claimRef: pre-binding is the only way to give the installer's own PVCs a chosen volume.
+#   https://kubernetes.io/docs/concepts/storage/persistent-volumes/#reserving-a-persistentvolume
+# Session history and Substrate state (kagent + Substrate share this PostgreSQL).
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: agent-platform-postgres
+spec:
+  capacity:
+    storage: 500Mi            # Not a limit: hostPath ignores it. Must match the PVC request to bind.
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: standard  # kind's default class, which the PVC gets on admission
+  claimRef:
+    namespace: kagent
+    name: kagent-postgresql
+  hostPath:
+    path: /var/agent-platform/postgres
+    type: Directory           # Not DirectoryOrCreate: a missing mount must fail, not write into the node
+---
+# Sandbox snapshots (RustFS bucket ate-snapshots). Session rows point at them.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: agent-platform-rustfs
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: standard
+  claimRef:
+    namespace: ate-system
+    name: rustfs-data
+  hostPath:
+    path: /var/agent-platform/rustfs
+    type: Directory
