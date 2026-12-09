@@ -14,6 +14,7 @@ Rules and properties: [formal-spec.md](formal-spec.md). Loops and merge policy: 
 | `internal/ci` | GitHub REST client for the CI step: branch head, compare, check runs, job log | HTTP |
 | `internal/kagent` | Controller MCP client: `invoke_agent`, `X-User-Id` header. Reused by the Go `kagent-chat` later | HTTP |
 | `cmd/orchestrator` | CLI | stdin/stdout |
+| `internal/intake`, `cmd/intake` | Outside commands: owner and source policy, queue, Slack. See [remote-command.md](remote-command.md) | Exec, Slack |
 
 | `factory` file | Function | Property | Lean module (planned) |
 |---|---|---|---|

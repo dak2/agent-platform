@@ -1,0 +1,25 @@
+# Not HTTP request URLs: Socket Mode needs no public endpoint on the desktop.
+# https://docs.slack.dev/reference/app-manifest
+display_information:
+  name: Factory
+  description: Sends commands to the agent-platform orchestrator
+features:
+  bot_user:
+    display_name: factory
+    always_online: false
+  app_home:
+    messages_tab_enabled: true
+    messages_tab_read_only_enabled: false
+oauth_config:
+  scopes:
+    bot:
+      - app_mentions:read
+      - chat:write
+      - im:history
+settings:
+  event_subscriptions:
+    bot_events:
+      - app_mention
+      - message.im
+  socket_mode_enabled: true
+  token_rotation_enabled: false

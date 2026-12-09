@@ -3,7 +3,10 @@ module github.com/dak2/agent-platform
 go 1.25.0
 
 require (
+	github.com/gorilla/websocket v1.5.3
 	github.com/modelcontextprotocol/go-sdk v1.9.0
+	// Not v0.30+: those need Go 1.26 and the repo builds on 1.25.
+	github.com/slack-go/slack v0.29.0
 	go.yaml.in/yaml/v3 v3.0.6
 )
 

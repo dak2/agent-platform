@@ -16,6 +16,7 @@ cp .env.example .env && $EDITOR .env   # API keys, Grafana password
 ./scripts/06-open.sh                   # open Grafana
 ./scripts/07-remote-access.sh          # Tailscale serve for other devices (optional)
 ./scripts/08-terminal-access.sh        # MCP port-forward service, kagent-chat, Claude Code MCP (optional)
+./scripts/10-intake.sh                 # Slack commands to the orchestrator (optional, after 08; see remote-command.md)
 ```
 
 Scripts are idempotent. After a reboot: `docker start agents-control-plane`.

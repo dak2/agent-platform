@@ -33,6 +33,7 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 6 | Go orchestrator owns loop, merge and routing ([orchestrator.md](orchestrator.md)) | P1–P6 hold in Go property tests; one `build` run on the desktop opens a PR | In progress: built and unit-tested; needs Phase 0 and 4 to run |
 | 7 | Lean spec of P1–P6; generate CODEOWNERS, rulesets, egress from it | `lake build` proves P1–P6; Go passes differential tests; config diff check green | Proposed |
 | 8 | Go public: tested versions in README (gitleaks scan clean and MIT LICENSE added 2026-12-06) | Works on hardware | Planned |
+| 9 | Remote command: Slack intake, then web, then plush-toy voice ([remote-command.md](remote-command.md)) | A Slack DM `build ...` ends with a PR link in the thread | In progress: Slack intake built and tested against a fake Slack; needs Phase 0 |
 | — | Move kagent to Helm + external PostgreSQL | Long-term memory works | Later |
 
 ## Related

@@ -24,6 +24,7 @@ Nothing has run on real hardware yet.
 | Control plane: Go orchestrator, Lean spec | [docs/formal-spec.md](docs/formal-spec.md) |
 | Go orchestrator code, CLI, reply protocol | [docs/orchestrator.md](docs/orchestrator.md) |
 | Harness loop: signals, auto-merge gate, revert | [docs/harness-loop.md](docs/harness-loop.md) |
+| Commands from Slack, phone, voice (intake) | [docs/remote-command.md](docs/remote-command.md) |
 
 ## Rules
 
