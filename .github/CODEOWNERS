@@ -1,0 +1,10 @@
+# Mirrors internal/factory merge.go: default-deny, only AutoMergePaths have no owner.
+# Enforced with require_code_owner_review in .github/rulesets/main.json; internal/factory/codeowners_test.go keeps them in sync.
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+* @dak2
+
+# Auto-merge paths: no owner, so no human review.
+/skills/**
+/prompts/*.md
+/AGENTS.md
+/observability/dashboards/**

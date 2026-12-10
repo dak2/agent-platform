@@ -28,7 +28,7 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 1 | `kagent-chat` in Go (sessions, streaming) | Same commands as the Bash version, streaming output | Planned |
 | 2 | `scribe` on host Ollama (in repo, `09-local-llm.sh`) | scribe answers via conductor; GPU panel shows load; checks 7–9 pass | Unverified |
 | 3 | Home Repo: AGENTS.md in prompts, read-only GitHub egress | gemini clones this repo and summarizes it | Proposed |
-| 4 | claude gets GitHub write + GitHub MCP; `main` ruleset requiring check `test` | design → push → CI → review → fix → PR, human merges | Proposed (CI step built) |
+| 4 | claude gets GitHub write + GitHub MCP; `main` ruleset requiring check `test` | design → push → CI → review → fix → PR, human merges | Proposed (CI step and ruleset-as-code built) |
 | 5 | Self-improvement: inner loop with tests and send-back, outer loop automated as the Harness Optimization Loop ([harness-loop.md](harness-loop.md)) | A harness PR improves eval score and auto-merges within policy | In progress: loop, gate, watch and script built; needs `eval/run`, Phase 4 |
 | 6 | Go orchestrator owns loop, merge and routing ([orchestrator.md](orchestrator.md)) | P1–P6 hold in Go property tests; one `build` run on the desktop opens a PR | In progress: built and unit-tested; needs Phase 0 and 4 to run |
 | 7 | Lean spec of P5, P6 (P1, P2, P4, P7 done); generate CODEOWNERS, rulesets, egress from it | `lake build` proves them; Go replays vectors; config diff check green | Proposed |

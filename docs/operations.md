@@ -51,6 +51,17 @@ git pull && ./scripts/sync-prompts.sh   # ConfigMap agent-prompts, then waits fo
 The hourly harness loop runs the same sync from `main`, so a merge reaches the cluster within an hour
 without this. Only Sessions created after the sync use the new prompt.
 
+## Change the merge rules
+
+Edit `.github/CODEOWNERS` or `.github/rulesets/main.json` (both human-merge), merge, then:
+
+```bash
+scripts/apply-ruleset.sh           # diff against GitHub
+scripts/apply-ruleset.sh --apply   # needs an admin token
+```
+
+Admins merge their own PRs with "bypass rules": GitHub never lets an author approve their own PR.
+
 ## Update claude's runtime image
 
 A PR that changes `images/muse-runtime/`, `go.mod` or `go.sum` runs workflow `muse-image`: build,
