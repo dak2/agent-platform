@@ -1,0 +1,231 @@
+{"after":"0","before":"0","mode":"human","paths":[],"ran":false,"reason":"no changed paths"}
+{"after":"0.5","before":"0.5","mode":"human","paths":[],"ran":true,"reason":"no changed paths"}
+{"after":"0.6","before":"0.5","mode":"human","paths":[],"ran":true,"reason":"no changed paths"}
+{"after":"0.5","before":"0.6","mode":"human","paths":[],"ran":true,"reason":"no changed paths"}
+{"after":"0.5","before":"NaN","mode":"human","paths":[],"ran":true,"reason":"no changed paths"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":[],"ran":true,"reason":"no changed paths"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":[],"ran":true,"reason":"no changed paths"}
+{"after":"0","before":"0","mode":"human","paths":[".github/workflows/ci.yml"],"ran":false,"reason":"protected path: .github/workflows/ci.yml"}
+{"after":"0.5","before":"0.5","mode":"human","paths":[".github/workflows/ci.yml"],"ran":true,"reason":"protected path: .github/workflows/ci.yml"}
+{"after":"0.6","before":"0.5","mode":"human","paths":[".github/workflows/ci.yml"],"ran":true,"reason":"protected path: .github/workflows/ci.yml"}
+{"after":"0.5","before":"0.6","mode":"human","paths":[".github/workflows/ci.yml"],"ran":true,"reason":"protected path: .github/workflows/ci.yml"}
+{"after":"0.5","before":"NaN","mode":"human","paths":[".github/workflows/ci.yml"],"ran":true,"reason":"protected path: .github/workflows/ci.yml"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":[".github/workflows/ci.yml"],"ran":true,"reason":"protected path: .github/workflows/ci.yml"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":[".github/workflows/ci.yml"],"ran":true,"reason":"protected path: .github/workflows/ci.yml"}
+{"after":"0","before":"0","mode":"human","paths":["CODEOWNERS"],"ran":false,"reason":"protected path: CODEOWNERS"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["CODEOWNERS"],"ran":true,"reason":"protected path: CODEOWNERS"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["CODEOWNERS"],"ran":true,"reason":"protected path: CODEOWNERS"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["CODEOWNERS"],"ran":true,"reason":"protected path: CODEOWNERS"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["CODEOWNERS"],"ran":true,"reason":"protected path: CODEOWNERS"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["CODEOWNERS"],"ran":true,"reason":"protected path: CODEOWNERS"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["CODEOWNERS"],"ran":true,"reason":"protected path: CODEOWNERS"}
+{"after":"0","before":"0","mode":"human","paths":["spec/Factory/Loop.lean"],"ran":false,"reason":"protected path: spec/Factory/Loop.lean"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["spec/Factory/Loop.lean"],"ran":true,"reason":"protected path: spec/Factory/Loop.lean"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["spec/Factory/Loop.lean"],"ran":true,"reason":"protected path: spec/Factory/Loop.lean"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["spec/Factory/Loop.lean"],"ran":true,"reason":"protected path: spec/Factory/Loop.lean"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["spec/Factory/Loop.lean"],"ran":true,"reason":"protected path: spec/Factory/Loop.lean"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["spec/Factory/Loop.lean"],"ran":true,"reason":"protected path: spec/Factory/Loop.lean"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["spec/Factory/Loop.lean"],"ran":true,"reason":"protected path: spec/Factory/Loop.lean"}
+{"after":"0","before":"0","mode":"human","paths":["eval/tasks.yaml"],"ran":false,"reason":"protected path: eval/tasks.yaml"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["eval/tasks.yaml"],"ran":true,"reason":"protected path: eval/tasks.yaml"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["eval/tasks.yaml"],"ran":true,"reason":"protected path: eval/tasks.yaml"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["eval/tasks.yaml"],"ran":true,"reason":"protected path: eval/tasks.yaml"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["eval/tasks.yaml"],"ran":true,"reason":"protected path: eval/tasks.yaml"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["eval/tasks.yaml"],"ran":true,"reason":"protected path: eval/tasks.yaml"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["eval/tasks.yaml"],"ran":true,"reason":"protected path: eval/tasks.yaml"}
+{"after":"0","before":"0","mode":"human","paths":["agents/claude.yaml"],"ran":false,"reason":"protected path: agents/claude.yaml"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["agents/claude.yaml"],"ran":true,"reason":"protected path: agents/claude.yaml"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["agents/claude.yaml"],"ran":true,"reason":"protected path: agents/claude.yaml"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["agents/claude.yaml"],"ran":true,"reason":"protected path: agents/claude.yaml"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["agents/claude.yaml"],"ran":true,"reason":"protected path: agents/claude.yaml"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["agents/claude.yaml"],"ran":true,"reason":"protected path: agents/claude.yaml"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["agents/claude.yaml"],"ran":true,"reason":"protected path: agents/claude.yaml"}
+{"after":"0","before":"0","mode":"human","paths":["internal/factory/loop.go"],"ran":false,"reason":"protected path: internal/factory/loop.go"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["internal/factory/loop.go"],"ran":true,"reason":"protected path: internal/factory/loop.go"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["internal/factory/loop.go"],"ran":true,"reason":"protected path: internal/factory/loop.go"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["internal/factory/loop.go"],"ran":true,"reason":"protected path: internal/factory/loop.go"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["internal/factory/loop.go"],"ran":true,"reason":"protected path: internal/factory/loop.go"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["internal/factory/loop.go"],"ran":true,"reason":"protected path: internal/factory/loop.go"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["internal/factory/loop.go"],"ran":true,"reason":"protected path: internal/factory/loop.go"}
+{"after":"0","before":"0","mode":"human","paths":["docs/self-improvement.md"],"ran":false,"reason":"protected path: docs/self-improvement.md"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["docs/self-improvement.md"],"ran":true,"reason":"protected path: docs/self-improvement.md"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["docs/self-improvement.md"],"ran":true,"reason":"protected path: docs/self-improvement.md"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["docs/self-improvement.md"],"ran":true,"reason":"protected path: docs/self-improvement.md"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["docs/self-improvement.md"],"ran":true,"reason":"protected path: docs/self-improvement.md"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["docs/self-improvement.md"],"ran":true,"reason":"protected path: docs/self-improvement.md"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["docs/self-improvement.md"],"ran":true,"reason":"protected path: docs/self-improvement.md"}
+{"after":"0","before":"0","mode":"human","paths":["docs/formal-spec.md"],"ran":false,"reason":"protected path: docs/formal-spec.md"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["docs/formal-spec.md"],"ran":true,"reason":"protected path: docs/formal-spec.md"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["docs/formal-spec.md"],"ran":true,"reason":"protected path: docs/formal-spec.md"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["docs/formal-spec.md"],"ran":true,"reason":"protected path: docs/formal-spec.md"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["docs/formal-spec.md"],"ran":true,"reason":"protected path: docs/formal-spec.md"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["docs/formal-spec.md"],"ran":true,"reason":"protected path: docs/formal-spec.md"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["docs/formal-spec.md"],"ran":true,"reason":"protected path: docs/formal-spec.md"}
+{"after":"0","before":"0","mode":"human","paths":["skills/go/SKILL.md"],"ran":false,"reason":"no eval result"}
+{"after":"0.5","before":"0.5","mode":"auto","paths":["skills/go/SKILL.md"],"ran":true,"reason":"allowlisted paths, eval did not drop"}
+{"after":"0.6","before":"0.5","mode":"auto","paths":["skills/go/SKILL.md"],"ran":true,"reason":"allowlisted paths, eval did not drop"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["skills/go/SKILL.md"],"ran":true,"reason":"eval score dropped"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["skills/go/SKILL.md"],"ran":true,"reason":"eval score not finite"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["skills/go/SKILL.md"],"ran":true,"reason":"eval score not finite"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["skills/go/SKILL.md"],"ran":true,"reason":"eval score not finite"}
+{"after":"0","before":"0","mode":"human","paths":["prompts/claude.md"],"ran":false,"reason":"no eval result"}
+{"after":"0.5","before":"0.5","mode":"auto","paths":["prompts/claude.md"],"ran":true,"reason":"allowlisted paths, eval did not drop"}
+{"after":"0.6","before":"0.5","mode":"auto","paths":["prompts/claude.md"],"ran":true,"reason":"allowlisted paths, eval did not drop"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["prompts/claude.md"],"ran":true,"reason":"eval score dropped"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["prompts/claude.md"],"ran":true,"reason":"eval score not finite"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["prompts/claude.md"],"ran":true,"reason":"eval score not finite"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["prompts/claude.md"],"ran":true,"reason":"eval score not finite"}
+{"after":"0","before":"0","mode":"human","paths":["prompts/.md"],"ran":false,"reason":"no eval result"}
+{"after":"0.5","before":"0.5","mode":"auto","paths":["prompts/.md"],"ran":true,"reason":"allowlisted paths, eval did not drop"}
+{"after":"0.6","before":"0.5","mode":"auto","paths":["prompts/.md"],"ran":true,"reason":"allowlisted paths, eval did not drop"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["prompts/.md"],"ran":true,"reason":"eval score dropped"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["prompts/.md"],"ran":true,"reason":"eval score not finite"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["prompts/.md"],"ran":true,"reason":"eval score not finite"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["prompts/.md"],"ran":true,"reason":"eval score not finite"}
+{"after":"0","before":"0","mode":"human","paths":["prompts/sub/x.md"],"ran":false,"reason":"not on auto-merge allowlist: prompts/sub/x.md"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["prompts/sub/x.md"],"ran":true,"reason":"not on auto-merge allowlist: prompts/sub/x.md"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["prompts/sub/x.md"],"ran":true,"reason":"not on auto-merge allowlist: prompts/sub/x.md"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["prompts/sub/x.md"],"ran":true,"reason":"not on auto-merge allowlist: prompts/sub/x.md"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["prompts/sub/x.md"],"ran":true,"reason":"not on auto-merge allowlist: prompts/sub/x.md"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["prompts/sub/x.md"],"ran":true,"reason":"not on auto-merge allowlist: prompts/sub/x.md"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["prompts/sub/x.md"],"ran":true,"reason":"not on auto-merge allowlist: prompts/sub/x.md"}
+{"after":"0","before":"0","mode":"human","paths":["prompts/claude.txt"],"ran":false,"reason":"not on auto-merge allowlist: prompts/claude.txt"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["prompts/claude.txt"],"ran":true,"reason":"not on auto-merge allowlist: prompts/claude.txt"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["prompts/claude.txt"],"ran":true,"reason":"not on auto-merge allowlist: prompts/claude.txt"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["prompts/claude.txt"],"ran":true,"reason":"not on auto-merge allowlist: prompts/claude.txt"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["prompts/claude.txt"],"ran":true,"reason":"not on auto-merge allowlist: prompts/claude.txt"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["prompts/claude.txt"],"ran":true,"reason":"not on auto-merge allowlist: prompts/claude.txt"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["prompts/claude.txt"],"ran":true,"reason":"not on auto-merge allowlist: prompts/claude.txt"}
+{"after":"0","before":"0","mode":"human","paths":["AGENTS.md"],"ran":false,"reason":"no eval result"}
+{"after":"0.5","before":"0.5","mode":"auto","paths":["AGENTS.md"],"ran":true,"reason":"allowlisted paths, eval did not drop"}
+{"after":"0.6","before":"0.5","mode":"auto","paths":["AGENTS.md"],"ran":true,"reason":"allowlisted paths, eval did not drop"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["AGENTS.md"],"ran":true,"reason":"eval score dropped"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["AGENTS.md"],"ran":true,"reason":"eval score not finite"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["AGENTS.md"],"ran":true,"reason":"eval score not finite"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["AGENTS.md"],"ran":true,"reason":"eval score not finite"}
+{"after":"0","before":"0","mode":"human","paths":["observability/dashboards/a.json"],"ran":false,"reason":"no eval result"}
+{"after":"0.5","before":"0.5","mode":"auto","paths":["observability/dashboards/a.json"],"ran":true,"reason":"allowlisted paths, eval did not drop"}
+{"after":"0.6","before":"0.5","mode":"auto","paths":["observability/dashboards/a.json"],"ran":true,"reason":"allowlisted paths, eval did not drop"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["observability/dashboards/a.json"],"ran":true,"reason":"eval score dropped"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["observability/dashboards/a.json"],"ran":true,"reason":"eval score not finite"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["observability/dashboards/a.json"],"ran":true,"reason":"eval score not finite"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["observability/dashboards/a.json"],"ran":true,"reason":"eval score not finite"}
+{"after":"0","before":"0","mode":"human","paths":["docs/roadmap.md"],"ran":false,"reason":"not on auto-merge allowlist: docs/roadmap.md"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["docs/roadmap.md"],"ran":true,"reason":"not on auto-merge allowlist: docs/roadmap.md"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["docs/roadmap.md"],"ran":true,"reason":"not on auto-merge allowlist: docs/roadmap.md"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["docs/roadmap.md"],"ran":true,"reason":"not on auto-merge allowlist: docs/roadmap.md"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["docs/roadmap.md"],"ran":true,"reason":"not on auto-merge allowlist: docs/roadmap.md"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["docs/roadmap.md"],"ran":true,"reason":"not on auto-merge allowlist: docs/roadmap.md"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["docs/roadmap.md"],"ran":true,"reason":"not on auto-merge allowlist: docs/roadmap.md"}
+{"after":"0","before":"0","mode":"human","paths":["README.md"],"ran":false,"reason":"not on auto-merge allowlist: README.md"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["README.md"],"ran":true,"reason":"not on auto-merge allowlist: README.md"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["README.md"],"ran":true,"reason":"not on auto-merge allowlist: README.md"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["README.md"],"ran":true,"reason":"not on auto-merge allowlist: README.md"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["README.md"],"ran":true,"reason":"not on auto-merge allowlist: README.md"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["README.md"],"ran":true,"reason":"not on auto-merge allowlist: README.md"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["README.md"],"ran":true,"reason":"not on auto-merge allowlist: README.md"}
+{"after":"0","before":"0","mode":"human","paths":["skillsx/a.md"],"ran":false,"reason":"not on auto-merge allowlist: skillsx/a.md"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["skillsx/a.md"],"ran":true,"reason":"not on auto-merge allowlist: skillsx/a.md"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["skillsx/a.md"],"ran":true,"reason":"not on auto-merge allowlist: skillsx/a.md"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["skillsx/a.md"],"ran":true,"reason":"not on auto-merge allowlist: skillsx/a.md"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["skillsx/a.md"],"ran":true,"reason":"not on auto-merge allowlist: skillsx/a.md"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["skillsx/a.md"],"ran":true,"reason":"not on auto-merge allowlist: skillsx/a.md"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["skillsx/a.md"],"ran":true,"reason":"not on auto-merge allowlist: skillsx/a.md"}
+{"after":"0","before":"0","mode":"human","paths":[""],"ran":false,"reason":"unclean path: "}
+{"after":"0.5","before":"0.5","mode":"human","paths":[""],"ran":true,"reason":"unclean path: "}
+{"after":"0.6","before":"0.5","mode":"human","paths":[""],"ran":true,"reason":"unclean path: "}
+{"after":"0.5","before":"0.6","mode":"human","paths":[""],"ran":true,"reason":"unclean path: "}
+{"after":"0.5","before":"NaN","mode":"human","paths":[""],"ran":true,"reason":"unclean path: "}
+{"after":"+Inf","before":"0.5","mode":"human","paths":[""],"ran":true,"reason":"unclean path: "}
+{"after":"0.5","before":"-Inf","mode":"human","paths":[""],"ran":true,"reason":"unclean path: "}
+{"after":"0","before":"0","mode":"human","paths":["/etc/passwd"],"ran":false,"reason":"unclean path: /etc/passwd"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["/etc/passwd"],"ran":true,"reason":"unclean path: /etc/passwd"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["/etc/passwd"],"ran":true,"reason":"unclean path: /etc/passwd"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["/etc/passwd"],"ran":true,"reason":"unclean path: /etc/passwd"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["/etc/passwd"],"ran":true,"reason":"unclean path: /etc/passwd"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["/etc/passwd"],"ran":true,"reason":"unclean path: /etc/passwd"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["/etc/passwd"],"ran":true,"reason":"unclean path: /etc/passwd"}
+{"after":"0","before":"0","mode":"human","paths":["../x"],"ran":false,"reason":"unclean path: ../x"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["../x"],"ran":true,"reason":"unclean path: ../x"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["../x"],"ran":true,"reason":"unclean path: ../x"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["../x"],"ran":true,"reason":"unclean path: ../x"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["../x"],"ran":true,"reason":"unclean path: ../x"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["../x"],"ran":true,"reason":"unclean path: ../x"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["../x"],"ran":true,"reason":"unclean path: ../x"}
+{"after":"0","before":"0","mode":"human","paths":[".."],"ran":false,"reason":"unclean path: .."}
+{"after":"0.5","before":"0.5","mode":"human","paths":[".."],"ran":true,"reason":"unclean path: .."}
+{"after":"0.6","before":"0.5","mode":"human","paths":[".."],"ran":true,"reason":"unclean path: .."}
+{"after":"0.5","before":"0.6","mode":"human","paths":[".."],"ran":true,"reason":"unclean path: .."}
+{"after":"0.5","before":"NaN","mode":"human","paths":[".."],"ran":true,"reason":"unclean path: .."}
+{"after":"+Inf","before":"0.5","mode":"human","paths":[".."],"ran":true,"reason":"unclean path: .."}
+{"after":"0.5","before":"-Inf","mode":"human","paths":[".."],"ran":true,"reason":"unclean path: .."}
+{"after":"0","before":"0","mode":"human","paths":["."],"ran":false,"reason":"unclean path: ."}
+{"after":"0.5","before":"0.5","mode":"human","paths":["."],"ran":true,"reason":"unclean path: ."}
+{"after":"0.6","before":"0.5","mode":"human","paths":["."],"ran":true,"reason":"unclean path: ."}
+{"after":"0.5","before":"0.6","mode":"human","paths":["."],"ran":true,"reason":"unclean path: ."}
+{"after":"0.5","before":"NaN","mode":"human","paths":["."],"ran":true,"reason":"unclean path: ."}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["."],"ran":true,"reason":"unclean path: ."}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["."],"ran":true,"reason":"unclean path: ."}
+{"after":"0","before":"0","mode":"human","paths":["./AGENTS.md"],"ran":false,"reason":"unclean path: ./AGENTS.md"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["./AGENTS.md"],"ran":true,"reason":"unclean path: ./AGENTS.md"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["./AGENTS.md"],"ran":true,"reason":"unclean path: ./AGENTS.md"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["./AGENTS.md"],"ran":true,"reason":"unclean path: ./AGENTS.md"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["./AGENTS.md"],"ran":true,"reason":"unclean path: ./AGENTS.md"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["./AGENTS.md"],"ran":true,"reason":"unclean path: ./AGENTS.md"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["./AGENTS.md"],"ran":true,"reason":"unclean path: ./AGENTS.md"}
+{"after":"0","before":"0","mode":"human","paths":["skills/../agents/x.yaml"],"ran":false,"reason":"unclean path: skills/../agents/x.yaml"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["skills/../agents/x.yaml"],"ran":true,"reason":"unclean path: skills/../agents/x.yaml"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["skills/../agents/x.yaml"],"ran":true,"reason":"unclean path: skills/../agents/x.yaml"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["skills/../agents/x.yaml"],"ran":true,"reason":"unclean path: skills/../agents/x.yaml"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["skills/../agents/x.yaml"],"ran":true,"reason":"unclean path: skills/../agents/x.yaml"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["skills/../agents/x.yaml"],"ran":true,"reason":"unclean path: skills/../agents/x.yaml"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["skills/../agents/x.yaml"],"ran":true,"reason":"unclean path: skills/../agents/x.yaml"}
+{"after":"0","before":"0","mode":"human","paths":["skills//a.md"],"ran":false,"reason":"unclean path: skills//a.md"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["skills//a.md"],"ran":true,"reason":"unclean path: skills//a.md"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["skills//a.md"],"ran":true,"reason":"unclean path: skills//a.md"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["skills//a.md"],"ran":true,"reason":"unclean path: skills//a.md"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["skills//a.md"],"ran":true,"reason":"unclean path: skills//a.md"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["skills//a.md"],"ran":true,"reason":"unclean path: skills//a.md"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["skills//a.md"],"ran":true,"reason":"unclean path: skills//a.md"}
+{"after":"0","before":"0","mode":"human","paths":["skills/"],"ran":false,"reason":"unclean path: skills/"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["skills/"],"ran":true,"reason":"unclean path: skills/"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["skills/"],"ran":true,"reason":"unclean path: skills/"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["skills/"],"ran":true,"reason":"unclean path: skills/"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["skills/"],"ran":true,"reason":"unclean path: skills/"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["skills/"],"ran":true,"reason":"unclean path: skills/"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["skills/"],"ran":true,"reason":"unclean path: skills/"}
+{"after":"0","before":"0","mode":"human","paths":["skills"],"ran":false,"reason":"not on auto-merge allowlist: skills"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["skills"],"ran":true,"reason":"not on auto-merge allowlist: skills"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["skills"],"ran":true,"reason":"not on auto-merge allowlist: skills"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["skills"],"ran":true,"reason":"not on auto-merge allowlist: skills"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["skills"],"ran":true,"reason":"not on auto-merge allowlist: skills"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["skills"],"ran":true,"reason":"not on auto-merge allowlist: skills"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["skills"],"ran":true,"reason":"not on auto-merge allowlist: skills"}
+{"after":"0","before":"0","mode":"human","paths":["prompts/claude.md","spec/Factory/Loop.lean"],"ran":false,"reason":"protected path: spec/Factory/Loop.lean"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["prompts/claude.md","spec/Factory/Loop.lean"],"ran":true,"reason":"protected path: spec/Factory/Loop.lean"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["prompts/claude.md","spec/Factory/Loop.lean"],"ran":true,"reason":"protected path: spec/Factory/Loop.lean"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["prompts/claude.md","spec/Factory/Loop.lean"],"ran":true,"reason":"protected path: spec/Factory/Loop.lean"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["prompts/claude.md","spec/Factory/Loop.lean"],"ran":true,"reason":"protected path: spec/Factory/Loop.lean"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["prompts/claude.md","spec/Factory/Loop.lean"],"ran":true,"reason":"protected path: spec/Factory/Loop.lean"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["prompts/claude.md","spec/Factory/Loop.lean"],"ran":true,"reason":"protected path: spec/Factory/Loop.lean"}
+{"after":"0","before":"0","mode":"human","paths":["prompts/claude.md","skills/go/SKILL.md"],"ran":false,"reason":"no eval result"}
+{"after":"0.5","before":"0.5","mode":"auto","paths":["prompts/claude.md","skills/go/SKILL.md"],"ran":true,"reason":"allowlisted paths, eval did not drop"}
+{"after":"0.6","before":"0.5","mode":"auto","paths":["prompts/claude.md","skills/go/SKILL.md"],"ran":true,"reason":"allowlisted paths, eval did not drop"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["prompts/claude.md","skills/go/SKILL.md"],"ran":true,"reason":"eval score dropped"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["prompts/claude.md","skills/go/SKILL.md"],"ran":true,"reason":"eval score not finite"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["prompts/claude.md","skills/go/SKILL.md"],"ran":true,"reason":"eval score not finite"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["prompts/claude.md","skills/go/SKILL.md"],"ran":true,"reason":"eval score not finite"}
+{"after":"0","before":"0","mode":"human","paths":["prompts/claude.md","README.md"],"ran":false,"reason":"not on auto-merge allowlist: README.md"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["prompts/claude.md","README.md"],"ran":true,"reason":"not on auto-merge allowlist: README.md"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["prompts/claude.md","README.md"],"ran":true,"reason":"not on auto-merge allowlist: README.md"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["prompts/claude.md","README.md"],"ran":true,"reason":"not on auto-merge allowlist: README.md"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["prompts/claude.md","README.md"],"ran":true,"reason":"not on auto-merge allowlist: README.md"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["prompts/claude.md","README.md"],"ran":true,"reason":"not on auto-merge allowlist: README.md"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["prompts/claude.md","README.md"],"ran":true,"reason":"not on auto-merge allowlist: README.md"}
+{"after":"0","before":"0","mode":"human","paths":["agents/claude.yaml","prompts/claude.md"],"ran":false,"reason":"protected path: agents/claude.yaml"}
+{"after":"0.5","before":"0.5","mode":"human","paths":["agents/claude.yaml","prompts/claude.md"],"ran":true,"reason":"protected path: agents/claude.yaml"}
+{"after":"0.6","before":"0.5","mode":"human","paths":["agents/claude.yaml","prompts/claude.md"],"ran":true,"reason":"protected path: agents/claude.yaml"}
+{"after":"0.5","before":"0.6","mode":"human","paths":["agents/claude.yaml","prompts/claude.md"],"ran":true,"reason":"protected path: agents/claude.yaml"}
+{"after":"0.5","before":"NaN","mode":"human","paths":["agents/claude.yaml","prompts/claude.md"],"ran":true,"reason":"protected path: agents/claude.yaml"}
+{"after":"+Inf","before":"0.5","mode":"human","paths":["agents/claude.yaml","prompts/claude.md"],"ran":true,"reason":"protected path: agents/claude.yaml"}
+{"after":"0.5","before":"-Inf","mode":"human","paths":["agents/claude.yaml","prompts/claude.md"],"ran":true,"reason":"protected path: agents/claude.yaml"}

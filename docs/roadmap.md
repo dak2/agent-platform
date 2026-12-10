@@ -31,7 +31,7 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 4 | claude gets GitHub write + GitHub MCP; `main` ruleset requiring check `test` | design → push → CI → review → fix → PR, human merges | Proposed (CI step built) |
 | 5 | Self-improvement: inner loop with tests and send-back, outer loop automated as the Harness Optimization Loop ([harness-loop.md](harness-loop.md)) | A harness PR improves eval score and auto-merges within policy | In progress: loop, gate, watch and script built; needs `eval/run`, Phase 4 |
 | 6 | Go orchestrator owns loop, merge and routing ([orchestrator.md](orchestrator.md)) | P1–P6 hold in Go property tests; one `build` run on the desktop opens a PR | In progress: built and unit-tested; needs Phase 0 and 4 to run |
-| 7 | Lean spec of P1–P6; generate CODEOWNERS, rulesets, egress from it | `lake build` proves P1–P6; Go passes differential tests; config diff check green | Proposed |
+| 7 | Lean spec of P5, P6 (P1, P2, P4, P7 done); generate CODEOWNERS, rulesets, egress from it | `lake build` proves them; Go replays vectors; config diff check green | Proposed |
 | 8 | Go public: tested versions in README (gitleaks scan clean and MIT LICENSE added 2026-12-06) | Works on hardware | Planned |
 | 9 | Remote command: Slack intake, then web, then plush-toy voice ([remote-command.md](remote-command.md)) | A Slack DM `build ...` ends with a PR link in the thread | In progress: Slack intake built and tested against a fake Slack; needs Phase 0 |
 | — | Move kagent to Helm + external PostgreSQL | Long-term memory works | Later |

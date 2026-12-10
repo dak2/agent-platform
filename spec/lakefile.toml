@@ -1,0 +1,10 @@
+name = "factory"
+version = "0.1.0"
+defaultTargets = ["Factory", "vectors"]
+
+[[lean_lib]]
+name = "Factory"
+
+[[lean_exe]]
+name = "vectors"
+root = "Vectors"

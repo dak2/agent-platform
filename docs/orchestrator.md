@@ -16,7 +16,7 @@ Rules and properties: [formal-spec.md](formal-spec.md). Loops and merge policy: 
 | `cmd/orchestrator` | CLI | stdin/stdout |
 | `internal/intake`, `cmd/intake` | Outside commands: owner and source policy, queue, Slack. See [remote-command.md](remote-command.md) | Exec, Slack |
 
-| `factory` file | Function | Property | Lean module (planned) |
+| `factory` file | Function | Property | Lean module |
 |---|---|---|---|
 | `loop.go` | `Next(Loop, Event) Loop` | P1 | `Factory/Loop.lean` |
 | `merge.go` | `Classify(paths, Eval) Merge` | P2, P4 | `Factory/Merge.lean` |
@@ -24,7 +24,7 @@ Rules and properties: [formal-spec.md](formal-spec.md). Loops and merge policy: 
 | `harness.go` | `Gate(GateInput) Merge`, `Regressed` | P2, P4 (per task) | `Factory/Merge.lean` |
 | `ci.go` | `CIVerdict(checks, changed) CIResult` | P1 input (no self-report) | `Factory/Loop.lean` |
 
-Keep `factory` free of I/O and time, so it can be differential-tested against the Lean model.
+Keep `factory` free of I/O and time. `spec_test.go` replays vectors from the Lean model ([formal-spec.md](formal-spec.md#how-lean-and-go-stay-in-sync)).
 
 ## Inner loop
 
