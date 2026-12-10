@@ -20,6 +20,7 @@ import (
 const usage = `usage:
   orchestrator run -kind <kind> [task]     task from args or stdin; kinds: %s
   orchestrator merge-mode [-before N -after N] < paths   changed paths, one per line
+  orchestrator probe [-sandbox] [agent...]  each agent answers in the reply protocol (-sandbox: runs Go); scripts/doctor.sh
 
 Harness loop (docs/harness-loop.md):
   orchestrator harvest [-repo o/n] [-since 720h]     human interventions on GitHub -> ledger
@@ -47,6 +48,8 @@ func main() {
 		code, err = runCmd(os.Args[2:])
 	case "merge-mode":
 		code, err = mergeCmd(os.Args[2:], os.Stdin)
+	case "probe":
+		code, err = probeCmd(os.Args[2:])
 	case "harvest":
 		code, err = harvestCmd(os.Args[2:])
 	case "propose":
@@ -114,6 +117,41 @@ func runCmd(args []string) (int, error) {
 	}
 	if res.Outcome == orchestrator.OutcomeEscalated || res.Outcome == orchestrator.OutcomeHuman {
 		return 2, nil
+	}
+	return 0, nil
+}
+
+func probeCmd(args []string) (int, error) {
+	fs := flag.NewFlagSet("probe", flag.ContinueOnError)
+	sandbox := fs.Bool("sandbox", false, "ask the agent to run Go in its sandbox (roadmap check 12)")
+	timeout := fs.Duration("timeout", 10*time.Minute, "whole probe")
+	if err := fs.Parse(args); err != nil {
+		return 0, err
+	}
+	agents := fs.Args()
+	if len(agents) == 0 {
+		if *sandbox {
+			agents = []string{string(factory.Claude)}
+		} else {
+			// Not scribe: it is optional (09-local-llm.sh) and never gets a loop step that needs the JSON line.
+			agents = []string{string(factory.Claude), string(factory.ClaudeReviewer), string(factory.Gemini), string(factory.GrokBot)}
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
+	defer cancel()
+	c, err := dial(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer c.Close()
+	res := orchestrator.Probe(ctx, c, agents, *sandbox)
+	if err := printJSON(res); err != nil {
+		return 0, err
+	}
+	for _, r := range res {
+		if !r.OK {
+			return 2, nil
+		}
 	}
 	return 0, nil
 }

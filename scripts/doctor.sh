@@ -1,0 +1,208 @@
+#!/usr/bin/env bash
+# Checks the "Unverified on hardware" table in docs/roadmap.md against the running cluster.
+# Run after 00-05 (and 09 for scribe): most checks read the traces and metrics 05 produced.
+#   scripts/doctor.sh            read-only, no tokens spent
+#   scripts/doctor.sh --active   also 10-12: invokes agents (tokens) and adds a template annotation
+# Prints a Markdown report and saves it under ~/.local/state/agent-platform/. Exit 1 if any check FAILs.
+source "$(dirname "$0")/lib.sh"
+need kubectl; need jq; need curl
+
+ACTIVE=0
+case "${1:-}" in
+  --active) ACTIVE=1 ;;
+  "") ;;
+  *) echo "usage: $0 [--active]" >&2; exit 1 ;;
+esac
+
+NS=kagent
+# Not port-forwards: the API server's service proxy needs no local ports and no cleanup.
+PROM="/api/v1/namespaces/telemetry/services/http:kube-prometheus-stack-prometheus:9090/proxy"
+TEMPO="/api/v1/namespaces/telemetry/services/http:tempo:3100/proxy"
+MCP_URL="${KAGENT_MCP_URL:-http://127.0.0.1:8083/mcp}"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/agent-platform"
+REPORT="$STATE/doctor-$(date +%Y%m%d-%H%M%S).md"
+
+rows=(); fails=0
+res() { # id status note
+  rows+=("| $1 | $2 | $3 |")
+  if [[ $2 == FAIL ]]; then fails=$((fails + 1)); fi
+  printf '%-3s %-5s %s\n' "$1" "$2" "$3"
+}
+
+prom() {
+  kubectl get --raw "$PROM/api/v1/query?query=$(jq -rn --arg q "$1" '$q|@uri')" 2>/dev/null \
+    | jq -r '.data.result[0].value[1] // empty' || true
+}
+traces() {
+  local end; end=$(date +%s)
+  kubectl get --raw "$TEMPO/api/search?q=$(jq -rn --arg q "$1" '$q|@uri')&start=$((end - 86400))&end=$end&limit=20" 2>/dev/null \
+    | jq -r '(.traces // []) | length' || true
+}
+pos() { [[ -n "$1" ]] && awk -v v="$1" 'BEGIN { exit !(v > 0) }'; }
+calls() { prom "sum(agents_model_call_duration_seconds_count{service_name=\"$1\"})"; }
+errs() { prom "sum(agents_model_call_duration_seconds_count{service_name=\"$1\",error_type!=\"\"})"; }
+tools() { prom "sum(agents_tool_call_duration_seconds_count{service_name=\"$1\"${2:+,$2}})"; }
+
+model_ok() { # id agent what
+  local n e; n=$(calls "$2"); e=$(errs "$2")
+  if ! pos "$n"; then res "$1" SKIP "no model calls from $2 yet: run 05"
+  elif pos "$e"; then res "$1" FAIL "$3: $e of $n model calls from $2 failed (Tempo: { resource.service.name = \"$2\" && status = error })"
+  else res "$1" PASS "$3: $n model calls from $2, none failed"
+  fi
+}
+
+# Not stderr in the result: go run's download lines would break the JSON. Errors go to $ERR.
+ERR="$(mktemp)"; trap 'rm -f "$ERR"' EXIT
+probe() {
+  if [[ -x "$ROOT/bin/orchestrator" ]]; then "$ROOT/bin/orchestrator" probe "$@" 2>"$ERR"
+  elif command -v orchestrator >/dev/null; then orchestrator probe "$@" 2>"$ERR"
+  else (cd "$ROOT" && go run ./cmd/orchestrator probe "$@") 2>"$ERR"
+  fi
+}
+why() { jq -r "$1" <<<"$2" 2>/dev/null | grep . || tail -n1 "$ERR"; }
+
+ctx="$(kubectl config current-context 2>/dev/null || true)"
+# Not any cluster: --active annotates an AgentTemplate, and results from another cluster would mislead.
+[[ "$ctx" == "kind-$CLUSTER_NAME" ]] \
+  || { echo "kubectl context is '${ctx:-none}', want kind-$CLUSTER_NAME: kubectl config use-context kind-$CLUSTER_NAME" >&2; exit 1; }
+
+kubectl get --raw "$PROM/api/v1/status/buildinfo" >/dev/null 2>&1 \
+  || { echo "Prometheus is not reachable through the API server: run 02 first" >&2; exit 1; }
+
+log "1  extra Collector metrics"
+if ! kubectl -n telemetry rollout status deploy/otel-collector --timeout=10s >/dev/null 2>&1; then
+  res 1 FAIL "otel-collector is not ready: kubectl -n telemetry logs deploy/otel-collector"
+else
+  m=$(prom 'count(agents_model_call_duration_seconds_count)'); t=$(prom 'count(agents_tool_call_duration_seconds_count)')
+  o=$(prom 'count(gen_ai_invoke_agent_duration_seconds_count)')
+  if pos "$m" && pos "$t"; then res 1 PASS "agents_model_call: $m series, agents_tool_call: $t series"
+  # Not FAIL on an empty tool_call alone: with no tool calls at all it is empty too; Tempo tells them apart.
+  elif pos "$m" && pos "$(traces '{ name =~ "execute_tool .*" }')"; then
+    res 1 FAIL "execute_tool spans are in Tempo but agents_tool_call has no series: its IsMatch condition matches nothing"
+  elif pos "$m"; then res 1 SKIP "agents_model_call: $m series; no tool call spans yet (see 2 and 4)"
+  elif pos "$o"; then res 1 FAIL "official metric exists but agents_model_call has no series: the IsMatch condition matches nothing"
+  else res 1 SKIP "no span metrics yet: run 05"
+  fi
+fi
+
+log "2  conductor -> invoke_agent -> member Sessions"
+# Not gemini/grok-bot invoke counts: 05 also calls them directly, so they would pass without conductor.
+n=$(tools conductor 'gen_ai_tool_name=~".*invoke_agent.*"')
+e=$(tools conductor 'gen_ai_tool_name=~".*invoke_agent.*",error_type!=""')
+if ! pos "$(calls conductor)"; then res 2 SKIP "conductor has no model calls yet: run 05"
+elif ! pos "$n"; then res 2 FAIL "conductor answered but never called invoke_agent (see 4)"
+elif pos "$e"; then res 2 FAIL "$e of $n conductor invoke_agent calls failed (Tempo: { resource.service.name = \"conductor\" && name =~ \"execute_tool.*\" && status = error })"
+else res 2 PASS "conductor made $n invoke_agent calls, none failed"
+fi
+
+log "3  GenAI span attributes"
+miss=()
+pos "$(prom 'count(agents_model_call_duration_seconds_count{gen_ai_request_model!=""})')" || miss+=(gen_ai.request.model)
+# Not without tool spans: no tool call says nothing about the attribute; 1 covers that case.
+if pos "$(prom 'count(agents_tool_call_duration_seconds_count)')"; then
+  pos "$(prom 'count(agents_tool_call_duration_seconds_count{gen_ai_tool_name!=""})')" || miss+=(gen_ai.tool.name)
+fi
+pos "$(traces '{ span.gen_ai.usage.input_tokens != nil }')" || miss+=(gen_ai.usage.input_tokens)
+if ! pos "$(prom 'count(agents_model_call_duration_seconds_count)')"; then res 3 SKIP "no model call spans yet: run 05"
+elif (( ${#miss[@]} )); then res 3 FAIL "missing: ${miss[*]}; look up real names in Tempo and fix the dashboard"
+else res 3 PASS "gen_ai.request.model, gen_ai.tool.name, gen_ai.usage.* present"
+fi
+
+log "4  muse (Meta Model API) with tools"
+for a in conductor router; do
+  # Not model calls alone: muse could drop the tools and answer in text, and every call would still succeed.
+  if pos "$(calls "$a")" && ! pos "$(errs "$a")" && ! pos "$(tools "$a")"; then
+    res 4 FAIL "$a on muse answered without calling a tool: muse may ignore tools/tool_choice"
+  else model_ok 4 "$a" "$a on muse, $(tools "$a") tool calls"
+  fi
+done
+
+log "5  Gemini"
+model_ok 5 gemini "gemini"
+
+log "6  Grok over Chat Completions"
+model_ok 6 grok-bot "grok-bot"
+
+log "7  egress to host Ollama"
+if ! kubectl -n llm get endpointslice ollama-host >/dev/null 2>&1; then res 7 SKIP "scribe not installed: run 09"
+else model_ok 7 scribe "scribe via ollama.llm.svc"
+fi
+
+log "8  qwen tool calls"
+if ! kubectl -n llm get endpointslice ollama-host >/dev/null 2>&1; then res 8 SKIP "scribe not installed: run 09"
+else
+  t=$(prom 'sum(agents_tool_call_duration_seconds_count{service_name="scribe",gen_ai_tool_name=~"write_file|read_file"})')
+  if pos "$t"; then res 8 PASS "scribe made $t write_file/read_file calls"
+  elif pos "$(calls scribe)"; then res 8 FAIL "scribe answered but called no tools: model lacks tools support or num_ctx too small"
+  else res 8 SKIP "no scribe calls yet: run 05"
+  fi
+fi
+
+log "9  GPU exporter metric"
+if ! kubectl -n telemetry get scrapeconfig host-gpu >/dev/null 2>&1; then res 9 SKIP "no host-gpu ScrapeConfig: run 09"
+elif pos "$(prom 'count(nvidia_smi_memory_total_bytes{job="host-gpu"})')"; then res 9 PASS "nvidia_smi_memory_total_bytes present"
+elif pos "$(prom 'count({job="host-gpu"})')"; then res 9 FAIL "host-gpu is scraped but has no nvidia_smi_memory_total_bytes: fix the VRAM panel query"
+else res 9 FAIL "host-gpu has no samples: is nvidia_gpu_exporter running and reachable from kind?"
+fi
+
+if (( ! ACTIVE )); then
+  for i in 10 11 12; do res "$i" SKIP "needs --active"; done
+else
+  log "10 orchestrator over MCP + reply protocol"
+  if ! curl -s -o /dev/null --max-time 5 "$MCP_URL"; then
+    res 10 FAIL "$MCP_URL is not reachable: systemctl --user start kagent-mcp-forward"
+  elif out=$(probe); then
+    res 10 PASS "$(jq -r 'map(.agent) | join(", ")' <<<"$out") replied with session_id and the JSON line"
+  else
+    res 10 FAIL "$(why 'map(select(.ok | not) | "\(.agent): \(.error)") | join("; ")' "$out")"
+  fi
+
+  log "11 template annotation -> new revision"
+  # Not a prompt edit: the open question is whether an annotation alone triggers a rebuild (sync-prompts.sh relies on it).
+  before=$(kubectl -n "$NS" get agent gemini -o jsonpath='{.status.desiredRevision}' 2>/dev/null || true)
+  if [[ -z "$before" ]]; then res 11 SKIP "agent/gemini has no revision yet: run 04"
+  # Not abort under set -e: the report must still be written with the rows so far.
+  elif ! kubectl -n "$NS" annotate agenttemplate gemini --overwrite "agent-platform/doctor=$(date +%s)" >/dev/null; then
+    res 11 FAIL "cannot annotate agenttemplate/gemini"
+  else
+    deadline=$((SECONDS + ${DOCTOR_REVISION_TIMEOUT:-180})); s=""
+    until s=$(kubectl -n "$NS" get agent gemini -o json | jq -c '.status')
+      jq -e --arg b "$before" '.desiredRevision != $b and .latestSuccessfulRevision == .desiredRevision' <<<"$s" >/dev/null; do
+      (( SECONDS >= deadline )) && break
+      sleep 5
+    done
+    if jq -e --arg b "$before" '.desiredRevision != $b and .latestSuccessfulRevision == .desiredRevision' <<<"$s" >/dev/null; then
+      res 11 PASS "agent/gemini: $before -> $(jq -r .desiredRevision <<<"$s")"
+    else res 11 FAIL "no new ready revision after annotating the template: touch a spec field in sync-prompts.sh instead"
+    fi
+  fi
+
+  log "12 claude on kagent-go runs Go in its sandbox"
+  h=$(kubectl -n "$NS" get agent claude -o jsonpath='{.spec.harnessRef.name}' 2>/dev/null || true)
+  if [[ "$h" != kagent-go ]]; then res 12 FAIL "agent/claude harnessRef is '${h:-none}', want kagent-go"
+  elif out=$(probe -sandbox claude); then res 12 PASS "Go runs from /tmp and \$HOME is writable (nonce hash matched)"
+  else res 12 FAIL "$(why '.[0] | "\(.error) got: \(.got)"' "$out")"
+  fi
+fi
+
+log "13 Session history on host PVs"
+bad=()
+for pv in agent-platform-postgres agent-platform-rustfs; do
+  [[ $(kubectl get pv "$pv" -o jsonpath='{.status.phase}' 2>/dev/null) == Bound ]] || bad+=("$pv")
+done
+if (( ${#bad[@]} )); then res 13 FAIL "not Bound: ${bad[*]} (kubectl describe pv; check storageClassName/claimRef)"
+else res 13 TODO "PVs Bound. Still by hand: note a Session id, kind delete cluster, run 01-04, then kagent agent session list"
+fi
+
+mkdir -p "$STATE"
+{
+  echo "# doctor $(date -Is)"
+  echo
+  echo "kagent $KAGENT_VERSION, cluster $CLUSTER_NAME, main $(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null)"
+  echo
+  echo "| # | Status | Note |"
+  echo "|---|---|---|"
+  printf '%s\n' "${rows[@]}"
+} >"$REPORT"
+log "report: $REPORT (# = row in docs/roadmap.md)"
+(( fails == 0 ))

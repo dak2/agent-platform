@@ -3,6 +3,8 @@
 ## Unverified on hardware
 
 Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
+`scripts/doctor.sh` checks rows 1–9 and 13's PV binding from what `05` left behind; `--active` adds 10–12.
+13's restore test stays by hand.
 
 | # | Check | If it fails |
 |---|---|---|
