@@ -36,7 +36,8 @@ Eval results are cached per (eval set, SHA), so a pass with no new commits runs 
 Setup on the desktop (after Phase 0 and 4):
 
 ```bash
-# .env: FACTORY_BOT=<claude GitHub login>, FACTORY_HUMANS=dak2; gh must be logged in
+# .env: FACTORY_BOT=<claude GitHub login>, FACTORY_HUMANS=dak2; gh logged in as FACTORY_BOT
+# Not an admin login: admins bypass the ruleset, so protected PRs would merge on the Go gate alone.
 cp systemd/harness-loop.{service,timer} ~/.config/systemd/user/
 systemctl --user enable --now harness-loop.timer
 scripts/harness-loop.sh            # one pass now
@@ -100,6 +101,7 @@ the merge policy, the Lean spec. The loop still proposes them; a human merges.
 | Holdout tasks the agents cannot read (outside their egress) | Proposed |
 | Ledger to Loki via the Collector `filelog` receiver; panel per cluster | Proposed |
 | Signals from Tempo error spans (attributes unverified, roadmap check 3) | Proposed |
+| Ruleset requiring checks `test`, `spec` and code owner review on `main` (`scripts/apply-ruleset.sh`) | Built, not applied |
 | Ruleset requiring status `eval` on `main` | Planned |
 
 Docs:

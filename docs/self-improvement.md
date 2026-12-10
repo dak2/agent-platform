@@ -71,9 +71,15 @@ Why the eval set is human-only: otherwise the loop can raise its score by changi
 
 Enforced by GitHub, not by prompts.
 
-- Ruleset on `main`: PR required, status checks `eval` and `scope` required, no force push.
-- `CODEOWNERS` assigns every human-merge path to the owner, with "require review from code owners".
-  Auto-merge paths have no owner, so they need no human approval.
+- Ruleset on `main` ([.github/rulesets/main.json](../.github/rulesets/main.json), applied by
+  `scripts/apply-ruleset.sh`): PR required, checks `test` and `spec` required, code owner review
+  required, no force push or deletion. `eval` and `scope` join once they exist.
+- [.github/CODEOWNERS](../.github/CODEOWNERS) owns everything (`* @dak2`) except the auto-merge
+  paths, which have no owner and so need no human approval. Same default-deny as `factory.Classify`;
+  `internal/factory/codeowners_test.go` fails if they drift.
+- Bypass (merge PRs only, never push): repo admins, because an author cannot approve their own PR;
+  and the existing GitHub App integration 1236702. So the harness loop must merge with a non-admin
+  token (`FACTORY_BOT`'s), or GitHub enforces nothing beyond the Go gate.
 - `scope` check fails if a PR labeled `auto` touches any human-merge path.
 - Path-based ownership needs one change per file type: prompt text is in `prompts/<agent>.md` (auto),
   model, tool and routing fields stay in `agents/*.yaml` (human). AgentTemplates load prompts with
