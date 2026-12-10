@@ -45,7 +45,11 @@ run_eval() { # dir out sha
   if [[ ! -s "$c" ]]; then
     # Not the PR's eval/run: a PR could rewrite its own judge. Always run the copy taken from main.
     # Not inherit stdin: it is the PR list, and a judge reading stdin would swallow the remaining PRs.
-    "$WORK/judge/run" "$1" >"$c.tmp" </dev/null || return 1
+    # Not stderr to the log only: its last orchestrator line becomes the PR status, e.g. an uncovered prompt.
+    if ! "$WORK/judge/run" "$1" >"$c.tmp" </dev/null 2>"$WORK/eval.err"; then
+      cat "$WORK/eval.err" >&2; return 1
+    fi
+    cat "$WORK/eval.err" >&2
     mv "$c.tmp" "$c"
   fi
   cp "$c" "$2"
@@ -62,6 +66,7 @@ if [[ ! -x "$WORK/main/eval/run" ]]; then
   echo "no eval/run on main: auto-merge disabled, PRs wait for a human"; exit 0
 fi
 cp -r "$WORK/main/eval" "$WORK/judge"
+export EVAL_MAIN="$WORK/main" EVAL_ORCHESTRATOR="$ORCH"
 # Not the SHA alone: a new eval set on main must re-judge every PR.
 JUDGE_ID="$(git -C "$WORK/main" rev-parse HEAD:eval)"
 mkdir -p "$WORK/cache"
@@ -81,7 +86,7 @@ while read -r num sha url; do
 
   seen=false; cached "$sha" && seen=true
   if ! run_eval "$WORK/pr" "$WORK/pr.json" "$sha"; then
-    status "$sha" error "eval failed to run"; continue
+    status "$sha" error "$( (grep -hE '^(orchestrator|eval/run):' "$WORK/eval.err" || echo 'eval failed to run') | tail -n1 | cut -c1-140)"; continue
   fi
   # Not re-post on a cache hit: one status per SHA, not one per pass.
   if "$ORCH" watch -before "$WORK/main.json" -after "$WORK/pr.json" >"$WORK/verdict.json"; then

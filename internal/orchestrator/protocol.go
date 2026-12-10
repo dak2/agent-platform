@@ -136,3 +136,18 @@ func ciFinding(name, excerpt string) string {
 	// Not raw text in the list: the log is output of claude's code, so fence it as data.
 	return fmt.Sprintf("CI check %q failed. Log tail:\n```\n%s\n```", name, strings.ReplaceAll(excerpt, "```", "'''"))
 }
+
+// Not a copy in internal/eval: eval must test reviewers on the exact prompt and parser the loop uses.
+func ReviewPrompt(reviewer factory.Agent, task, design, work string) string {
+	return reviewPrompt(reviewer, task, design, work)
+}
+
+func ReviewReport(text string) (verdict string, findings []string, ok bool) {
+	switch e, f := reviewEvent(text); e {
+	case factory.EvApproved:
+		return "approve", nil, true
+	case factory.EvRejected:
+		return "reject", f, true
+	}
+	return "", nil, false
+}

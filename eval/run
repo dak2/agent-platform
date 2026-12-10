@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Usage: eval/run <checkout>. Prints {"tasks":{"<id>":true|false}} for the checkout's prompts.
+# Runs from a copy of main's eval/ (scripts/harness-loop.sh), so it takes main's tools from env.
+#   EVAL_MAIN          main worktree (scripts/sync-prompts.sh)
+#   EVAL_ORCHESTRATOR  orchestrator binary built from main
+set -euo pipefail
+dir="$(cd "${1:?checkout dir}" && pwd)"
+here="$(cd "$(dirname "$0")" && pwd)"
+: "${EVAL_MAIN:?main worktree}" "${EVAL_ORCHESTRATOR:?orchestrator built from main}"
+
+"$EVAL_ORCHESTRATOR" eval -check -tasks "$here/tasks" "$EVAL_MAIN/prompts" "$dir/prompts"
+
+lock="${XDG_STATE_HOME:-$HOME/.local/state}/agent-platform/prompts.lock"
+mkdir -p "$(dirname "$lock")"
+exec 8>"$lock"
+# Not run beside inner loops: they would pick up this checkout's unmerged prompts.
+flock -w "${EVAL_LOCK_WAIT:-1800}" 8 || { echo "eval/run: inner loops still running after ${EVAL_LOCK_WAIT:-1800}s" >&2; exit 1; }
+
+apply() { "$EVAL_MAIN/scripts/sync-prompts.sh" "$1" >&2; }
+# Not leave the checkout's prompts live: later inner loops would run on an unmerged PR.
+trap 'apply "$EVAL_MAIN/prompts"' EXIT
+# Not the checkout's sync script: a PR could rewrite what its own eval applies.
+apply "$dir/prompts"
+"$EVAL_ORCHESTRATOR" eval -n "${EVAL_REPEAT:-3}" -tasks "$here/tasks"

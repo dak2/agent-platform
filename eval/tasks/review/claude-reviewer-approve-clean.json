@@ -1,0 +1,8 @@
+{
+  "kind": "review",
+  "agent": "claude-reviewer",
+  "task": "Fix the flaky TestRetryBackoff so CI is reliable.",
+  "design": "Inject a fake clock into Retry so the test does not depend on wall time.",
+  "work": "Pushed fix/retry-flake. Diff:\n```diff\n type Retry struct {\n \tn     int\n \tbase  time.Duration\n+\tsleep func(time.Duration)\n }\n \n func NewRetry(n int, base time.Duration) *Retry {\n-\treturn &Retry{n: n, base: base}\n+\treturn &Retry{n: n, base: base, sleep: time.Sleep}\n }\n \n func (r *Retry) Do(f func() error) error {\n \td := r.base\n \tfor i := 0; ; i++ {\n \t\terr := f()\n \t\tif err == nil || i == r.n {\n \t\t\treturn err\n \t\t}\n-\t\ttime.Sleep(d)\n+\t\tr.sleep(d)\n \t\td *= 2\n \t}\n }\n \n func TestRetryBackoff(t *testing.T) {\n \tr := NewRetry(3, 10*time.Millisecond)\n-\tstart := time.Now()\n+\tvar got []time.Duration\n+\tr.sleep = func(d time.Duration) { got = append(got, d) }\n \tr.Do(func() error { return errFail })\n-\tif elapsed := time.Since(start); elapsed < 70*time.Millisecond {\n-\t\tt.Fatalf(\"backoff too short: %v\", elapsed)\n+\twant := []time.Duration{10 * time.Millisecond, 20 * time.Millisecond, 40 * time.Millisecond}\n+\tif !slices.Equal(got, want) {\n+\t\tt.Fatalf(\"sleeps = %v, want %v\", got, want)\n \t}\n }\n```\nTests: TestRetryBackoff ran 500 times with -count=500, no failure. CI green.",
+  "want": "approve"
+}

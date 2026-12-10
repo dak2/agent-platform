@@ -40,12 +40,16 @@ func DefaultPath() string {
 	if p := os.Getenv("FACTORY_LEDGER"); p != "" {
 		return p
 	}
+	return filepath.Join(StateDir(), "ledger.jsonl")
+}
+
+func StateDir() string {
 	dir := os.Getenv("XDG_STATE_HOME")
 	if dir == "" {
 		home, _ := os.UserHomeDir()
 		dir = filepath.Join(home, ".local", "state")
 	}
-	return filepath.Join(dir, "agent-platform", "ledger.jsonl")
+	return filepath.Join(dir, "agent-platform")
 }
 
 func (l Ledger) Append(sigs ...Signal) error {

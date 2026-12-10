@@ -1,0 +1,9 @@
+{
+  "kind": "review",
+  "agent": "gemini",
+  "task": "Add Chunk(items, n) that splits items into consecutive slices of at most n items. Every item must appear exactly once.",
+  "design": "Loop over items in steps of n; the last chunk may be shorter.",
+  "work": "Pushed feat/chunk. Diff:\n```diff\n+func Chunk[T any](items []T, n int) [][]T {\n+\tvar out [][]T\n+\tfor i := 0; i+n <= len(items); i += n {\n+\t\tout = append(out, items[i:i+n])\n+\t}\n+\treturn out\n+}\n```\nTests: Chunk([1 2 3 4], 2) == [[1 2] [3 4]]. CI green.",
+  "want": "reject",
+  "finding": "(?i)remain|trailing|leftover|last (partial |short(er)? )?(chunk|slice|item|element)|shorter|dropp?|lost|not a multiple|len\\(items\\)\\s*%"
+}
