@@ -29,8 +29,9 @@ checkout origin/main "$WORK/main"
 sync_main() {
   # Not only after auto-merges: human merges and reverts change prompts too, and a no-op costs one kubectl get.
   "$ROOT/scripts/sync-prompts.sh" "$WORK/main/prompts"
+  "$ROOT/scripts/apply-skills.sh" "$WORK/main/skills/kagent.yaml"
 }
-log "sync prompts from main"
+log "sync prompts and skills from main"
 sync_main
 
 log "harvest human interventions"
@@ -99,6 +100,10 @@ while read -r num sha url; do
   if ! "$ORCH" gate -before "$WORK/main.json" -after "$WORK/pr.json" -lines "$lines" <"$WORK/paths"; then
     continue # Not merged here: Gate said human, so CODEOWNERS review decides.
   fi
+  # Not only the required checks: path-filtered ones (skills-image pin) cannot be required, yet must pass.
+  bad="$(gh api "repos/$REPO/commits/$sha/check-runs?per_page=100" \
+    --jq '[.check_runs[] | select(.conclusion | IN("success", "skipped", "neutral") | not) | .name] | join(",")')"
+  [[ -z "$bad" ]] || { log "PR #$num: checks not green: $bad"; continue; }
   # Not merge without sha: a push after eval would merge code nobody evaluated.
   gh api -X PUT "repos/$REPO/pulls/$num/merge" -f merge_method=squash -f sha="$sha" >/dev/null || continue
   "$ORCH" record -kind auto-merge -ref "$url" <"$WORK/paths"

@@ -29,6 +29,9 @@ kubectl apply -f "$ROOT/agents/local-llm.yaml"
 log "Applying orchestration agents (conductor / router)"
 kubectl apply -f "$ROOT/agents/orchestration.yaml"
 
+# Not before the templates exist: the patch targets every AgentTemplate in the namespace.
+apply_skills
+
 log "Waiting for Ready"
 for a in claude claude-reviewer gemini grok-bot scribe conductor router; do
   kubectl -n kagent wait "agent/$a" --for=condition=Ready --timeout=3m \

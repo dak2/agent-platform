@@ -81,6 +81,25 @@ kubectl -n kagent get agent claude -o jsonpath='{.status.workloadImage}'   # new
 Existing Sessions keep their old image; start a new one. New modules need a rebuild: the sandbox has
 no internet.
 
+## Update shared skills
+
+Bump `PSTACK_COMMIT` in `skills/pstack.env`, or add our own skill as
+`skills/<package>/skills/<name>/SKILL.md` with a `<package>` bundle in `skills/kagent.yaml`.
+Check locally (needs git and Go):
+
+```bash
+scripts/build-skills.sh /tmp/skills   # fetch, repackage, then go test against skills/kagent.yaml
+```
+
+The PR runs workflow `skills-image`: same build, then push to GHCR. It fails until every `oci:` in
+`skills/kagent.yaml` carries the digest from its job summary; pin it in the same PR. After merge:
+
+```bash
+git pull && ./scripts/apply-skills.sh   # patch every AgentTemplate, wait for new ready revisions
+```
+
+The harness loop runs it too. Only Sessions created afterwards see the new skills.
+
 ## Talk to agents
 
 ```bash

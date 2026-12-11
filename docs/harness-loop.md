@@ -29,8 +29,8 @@ Eval results are cached per (eval set, SHA), so a pass with no new commits runs 
 | Propose | `orchestrator propose` | Runs one `build` inner loop per cluster (no cap) with the evidence; claude opens a `harness:` PR |
 | Eval | `eval/run <dir>` | Human-owned ([eval/README.md](../eval/README.md)). Fails if a changed prompt has no task; else, under the prompts lock, syncs the checkout's prompts, runs `orchestrator eval`, restores `main`'s prompts; prints `{"tasks":{"<id>":true\|false}}` |
 | Gate | `orchestrator gate` | Merge mode: `Classify` plus the rules below |
-| Merge | script | Squash-merge pinned to the evaluated SHA; posts status `eval` |
-| Sync | `scripts/sync-prompts.sh` | Rolls `main`'s `prompts/` out to the cluster at pass start, after each merge or revert, and at pass end; waits for a new ready revision per affected Agent |
+| Merge | script | Squash-merge pinned to the evaluated SHA, only if every check run passed (`skills-image` is path-filtered, so not required); posts status `eval` |
+| Sync | `scripts/sync-prompts.sh`, `scripts/apply-skills.sh` | Rolls `main`'s `prompts/` and `skills/kagent.yaml` out to the cluster at pass start, after each merge or revert, and at pass end; waits for a new ready revision per affected Agent |
 | Watch | `orchestrator watch` | Re-runs eval on `main` after merge; any regression opens and merges a revert |
 
 Setup on the desktop (after Phase 0 and 4):

@@ -35,6 +35,7 @@ Nothing has run on real hardware yet.
 - `scripts/check.sh` must pass (gofmt, vet, `go test`, `bash -n`, YAML/JSON parse); CI runs it. Keep `internal/factory` pure (no I/O); it mirrors the Lean spec in `spec/`. After changing a rule, run `scripts/spec.sh` (needs elan) and commit `spec/vectors`.
 - Prompt text goes in `prompts/<agent>.md`, never inline `systemPrompt` in `agents/*.yaml`
   (`go test ./agents` checks it).
+- Shared skills: edit `skills/` and pin the image digest CI prints (`docs/operations.md`); never list skills in `agents/*.yaml`.
 - Never commit secrets. Keys live in `.env` (gitignored) and become Kubernetes Secrets.
 - Keep `:8083/mcp` on `127.0.0.1`; it has no auth.
 - Label claims in docs as Decided / Planned / Proposed / Unverified. Do not call anything
