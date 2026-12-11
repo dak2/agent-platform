@@ -19,6 +19,7 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 11 | `sync-prompts.sh` gets a new ready revision per affected Agent (ConfigMap edit plus a template annotation; docs do not say which one triggers the rebuild) | Touch a spec field of the AgentTemplate instead of an annotation |
 | 12 | claude's Actor starts on `kagent-go` (extended runtime image) and runs `scripts/check.sh` offline (gVisor, `/tmp` exec, writable `$HOME`) | Set `GOTMPDIR`/`GOCACHE` under `/data/workspace`; else move claude back to `kagent-native` and rely on CI |
 | 13 | `kagent-postgresql` and `rustfs-data` bind to `agent-platform-*` PVs, and after `kind delete cluster` + `01`–`04` old Sessions are listed and resume | Fix the PV `storageClassName` / `claimRef`. If Sessions list but do not resume, history is still readable in PostgreSQL |
+| 14 | Workers pull `ghcr.io/dak2/agent-platform/skills` (new GHCR packages may start private) and every Agent starts with 69 skills; `kubectl patch` on templates gives new revisions | Make the package public or add an image pull secret; if an agent fails, check its logs for `failed to load skills` |
 
 ## Phases
 

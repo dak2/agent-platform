@@ -58,6 +58,30 @@ auto-merge; the YAML around it (model, tools, routing) is human-merge
 ([self-improvement.md](self-improvement.md)).
 https://kagent.dev/docs/kagent/latest/agents/system-prompts/
 
+Shared skills (**Unverified** on hardware): every AgentTemplate gets the same skills from one OCI
+image, `ghcr.io/dak2/agent-platform/skills@sha256:…`. It holds all 69 skills of
+[pstack-claude](https://github.com/michael-denyer/pstack-claude) (MIT; port of Lauren Tan's pstack)
+at the commit in `skills/pstack.env`, plus our own packages under `skills/<package>/skills/`.
+`scripts/build-skills.sh` assembles the tree; kagent mounts the image read-only and copies the
+selected skills to `/skills` in the Actor.
+https://github.com/kagent-dev/kagent/blob/v1.0.1/docs/architecture/configuration-and-compilation.md#oci-skill-delivery
+
+| Constraint (kagent 1.0.1 / Go ADK) | How we meet it |
+|---|---|
+| Go ADK rejects Claude-format plugins (`.claude-plugin/plugin.json`) | Repackage as Agent Plugins: `plugin.json` at the package root |
+| ≤50 skills per plugin bundle; a bundle enables only listed skills | Two packages: `pstack` (45) and `pstack-principles` (24), all listed in `skills/kagent.yaml` |
+| Go ADK decodes SKILL.md strictly; one unknown key stops the agent | Claude Code keys (`user-invocable`, `paths`) move under `metadata` at build time |
+| `source.oci` must be digest-pinned; git/bucket sources fetch inside the Actor | OCI only; CI rebuilds reproducibly and fails if the pin differs |
+
+`skills/kagent.yaml` is a merge patch, applied to every AgentTemplate by `apply_skills` in
+`scripts/lib.sh`, so skills stay out of the human-merge `agents/*.yaml`. `go test ./agents` guards
+it: our GHCR image only, one digest, ≤50 per bundle, and (with `SKILLS_TREE`) a tree that matches it.
+
+Not every pstack skill fits here, and eval decides removals:
+orchestration skills (`poteto-mode`, `swarm`, `arena`) can clash with the Go orchestrator and
+conductor; skills that run `gh`, `bun` or `node` fail in the sandbox (no egress, no toolchain);
+69 skill descriptions (~14k characters) cost context on every turn, most for scribe.
+
 ## Local LLM: scribe (Unverified)
 
 scribe runs on the host GPU (RTX 5070 Ti, 12GB), not in kind. It is free and offline but slower and
@@ -189,6 +213,10 @@ agents/modelconfigs.yaml      4 cloud ModelConfigs
 agents/local-llm.yaml         scribe: Service llm/ollama, ModelConfig local, agent
 agents/harness.yaml           Harnesses: kagent-native, kagent-go (Go runtime image)
 images/muse-runtime/          Go runtime image for claude/router (built and pushed by .github/workflows/muse-image.yml)
+images/skills/                shared skills image (built and pushed by .github/workflows/skills-image.yml)
+skills/                       pstack pin, own skill packages, kagent.yaml patch for every AgentTemplate
+scripts/build-skills.sh       assemble and check the skills image tree
+scripts/apply-skills.sh       patch skills into every AgentTemplate and wait (also run by the harness loop)
 agents/agents.yaml            4 member agents (claude, claude-reviewer, gemini, grok-bot)
 agents/orchestration.yaml     conductor, router
 agents/prompts_test.go        guard: every AgentTemplate loads a prompts/ file, no inline prompts

@@ -27,3 +27,16 @@ apply_prompts() { # [dir]
   kubectl -n kagent create configmap agent-prompts --from-file="${1:-$ROOT/prompts}" \
     --dry-run=client -o yaml | kubectl apply -f -
 }
+
+# Not listed in each template: one file keeps all agents on the same skills, and skills/ stays auto-merge.
+# Not removed by a later `kubectl apply` of agents/*.yaml: apply only prunes fields it set itself.
+#   https://kubernetes.io/docs/tasks/manage-kubernetes-objects/declarative-config/#how-apply-calculates-differences-and-merges-changes
+apply_skills() { # [patch-file]; sets SKILLS_CHANGED=0|1
+  local t out
+  SKILLS_CHANGED=0
+  log "Patching ${1:-$ROOT/skills/kagent.yaml} into every AgentTemplate"
+  for t in $(kubectl -n kagent get agenttemplates -o name); do
+    out="$(kubectl -n kagent patch "$t" --type merge --patch-file "${1:-$ROOT/skills/kagent.yaml}")"
+    [[ "$out" == *"(no change)"* ]] || { log "$out"; SKILLS_CHANGED=1; }
+  done
+}

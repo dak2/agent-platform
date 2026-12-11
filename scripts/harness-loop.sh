@@ -29,8 +29,9 @@ checkout origin/main "$WORK/main"
 sync_main() {
   # Not only after auto-merges: human merges and reverts change prompts too, and a no-op costs one kubectl get.
   "$ROOT/scripts/sync-prompts.sh" "$WORK/main/prompts"
+  "$ROOT/scripts/apply-skills.sh" "$WORK/main/skills/kagent.yaml"
 }
-log "sync prompts from main"
+log "sync prompts and skills from main"
 sync_main
 
 log "harvest human interventions"
