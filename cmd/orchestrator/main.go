@@ -208,8 +208,9 @@ func mergeCmd(args []string, in io.Reader) (int, error) {
 
 // Not claude's own report: CI on the pushed commit is the test gate (docs/orchestrator.md).
 func newRunner(a orchestrator.Invoker) *orchestrator.Runner {
-	return &orchestrator.Runner{Agents: a, CI: &ci.GitHub{Base: env("GITHUB_API_URL", "https://api.github.com"),
-		Token: os.Getenv("GITHUB_TOKEN"), Repo: env("GITHUB_REPOSITORY", "dak2/agent-platform")}}
+	repo := env("GITHUB_REPOSITORY", "dak2/agent-platform")
+	return &orchestrator.Runner{Agents: a, Repo: repo, CI: &ci.GitHub{Base: env("GITHUB_API_URL", "https://api.github.com"),
+		Token: os.Getenv("GITHUB_TOKEN"), Repo: repo}}
 }
 
 // Not the fixed list: an optional reviewer left out by 04 (no API key) would escalate every review.

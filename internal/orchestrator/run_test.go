@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dak2/agent-platform/internal/ci"
 	"github.com/dak2/agent-platform/internal/factory"
 	"github.com/dak2/agent-platform/internal/kagent"
 )
@@ -49,6 +50,11 @@ type fakeCI struct {
 	head     string
 	step     int
 	polls    int
+	opened   []string
+	closed   []int
+	bodies   []string
+	// prSHA overrides the head GitHub reports for the new PR.
+	prSHA string
 }
 
 func (f *fakeCI) verdict() string {
@@ -59,7 +65,6 @@ func (f *fakeCI) verdict() string {
 }
 
 func (f *fakeCI) Head(_ context.Context, branch string) (string, error) {
-	f.step++
 	if branch != "feat/x" {
 		return "", fmt.Errorf("unknown branch %s", branch)
 	}
@@ -69,7 +74,9 @@ func (f *fakeCI) Head(_ context.Context, branch string) (string, error) {
 	return sha, nil
 }
 
+// Not step in Head: openPR reads the head too, and that is not a new push.
 func (f *fakeCI) Changed(context.Context, string, string) ([]string, error) {
+	f.step++
 	if f.verdict() == "workflow" {
 		return []string{"a.go", ".github/workflows/ci.yml"}, nil
 	}
@@ -95,6 +102,21 @@ func (f *fakeCI) Checks(context.Context, string) ([]factory.Check, error) {
 	return nil, nil
 }
 
+func (f *fakeCI) OpenPR(_ context.Context, head, base, title, body string) (ci.PR, error) {
+	f.opened = append(f.opened, head+" "+base+" "+title)
+	f.bodies = append(f.bodies, body)
+	sha := f.prSHA
+	if sha == "" {
+		sha = strings.Repeat("a", 40)
+	}
+	return ci.PR{URL: "https://github.com/dak2/x/pull/7", Number: 7, SHA: sha}, nil
+}
+
+func (f *fakeCI) ClosePR(_ context.Context, n int) error {
+	f.closed = append(f.closed, n)
+	return nil
+}
+
 func (f *fakeCI) Log(_ context.Context, id int64) (string, error) {
 	return "2026-12-06T12:00:00.0000000Z --- FAIL: TestX (0.00s)\n", nil
 }
@@ -105,7 +127,7 @@ const (
 	push    = `{"branch":"feat/x","sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`
 	approve = `{"verdict":"approve"}`
 	reject  = `{"verdict":"reject","findings":["off by one"]}`
-	pr      = `{"pr":"https://github.com/dak2/x/pull/7"}`
+	pr      = `{"title":"Add a flag","body":"## Why\nneeded"}`
 )
 
 func rep(s string, n int) []string { return slices.Repeat([]string{s}, n) }
@@ -259,7 +281,7 @@ func TestLoopDetails(t *testing.T) {
 		"gemini": {approve, approve}, "claude-reviewer": {approve, approve},
 	}}
 	c := &fakeCI{verdicts: []string{"fail", "pass", "pass"}}
-	res := (&Runner{Agents: f, CI: c, CIPoll: time.Millisecond}).Run(context.Background(), factory.KindBuild, "add a flag")
+	res := (&Runner{Agents: f, CI: c, CIPoll: time.Millisecond, Repo: "o/r"}).Run(context.Background(), factory.KindBuild, "add a flag")
 	if res.Outcome != OutcomePROpened || res.PR != "https://github.com/dak2/x/pull/7" || len(res.Findings) != 0 {
 		t.Fatalf("got %+v", res)
 	}
@@ -269,6 +291,9 @@ func TestLoopDetails(t *testing.T) {
 			t.Errorf("%s: session not reused: %q", c.agent, c.session)
 		}
 		seen[c.agent] = true
+	}
+	if !strings.Contains(f.calls[1].msg, "clone https://github.com/o/r.git") || !strings.Contains(f.calls[1].msg, "origin/main") {
+		t.Error("implement prompt lacks the repo to clone")
 	}
 	if !strings.Contains(f.calls[1].msg, "the design") || !strings.Contains(f.calls[1].msg, `"sha"`) {
 		t.Error("implement prompt lacks design or push protocol")
@@ -281,8 +306,11 @@ func TestLoopDetails(t *testing.T) {
 	if reviewFix.agent != "claude" || !strings.Contains(reviewFix.msg, "grok-bot: off by one") || strings.Contains(reviewFix.msg, "TestX") {
 		t.Errorf("review fix prompt: %+v", reviewFix)
 	}
-	if last := f.calls[len(f.calls)-1]; !strings.Contains(last.msg, "from feat/x against main") {
+	if last := f.calls[len(f.calls)-1]; !strings.Contains(last.msg, "for feat/x against main") {
 		t.Errorf("open-pr prompt lacks branch: %q", last.msg)
+	}
+	if len(c.opened) != 1 || c.opened[0] != "feat/x main Add a flag" || !strings.HasSuffix(c.bodies[0], "\nReviewed-SHA: "+strings.Repeat("a", 40)+"\n") {
+		t.Errorf("opened: %v %q", c.opened, c.bodies)
 	}
 	var ciSteps []string
 	for _, r := range res.Trace {
@@ -346,5 +374,44 @@ func TestLoopActiveReviewers(t *testing.T) {
 	r = &Runner{Agents: f, CI: &fakeCI{verdicts: []string{"pass"}}, CIPoll: time.Millisecond, Reviewers: []factory.Agent{}}
 	if res := r.Run(context.Background(), factory.KindBuild, "add a flag"); res.Outcome != OutcomeEscalated || !strings.Contains(res.Reason, "reviewers") {
 		t.Errorf("no reviewers: got %s (%s)", res.Outcome, res.Reason)
+	}
+}
+
+type movedCI struct {
+	*fakeCI
+	heads int
+}
+
+func (m *movedCI) Head(ctx context.Context, branch string) (string, error) {
+	m.heads++
+	if m.heads > 1 {
+		return strings.Repeat("b", 40), nil
+	}
+	return m.fakeCI.Head(ctx, branch)
+}
+
+func TestOpenPRRefusesMovedBranch(t *testing.T) {
+	f := &fakeAgents{replies: map[string][]string{"claude": {"design", push, pr}, "grok-bot": {approve}, "gemini": {approve}, "claude-reviewer": {approve}}}
+	c := &movedCI{fakeCI: &fakeCI{verdicts: []string{"pass"}}}
+	res := (&Runner{Agents: f, CI: c, CIPoll: time.Millisecond}).Run(context.Background(), factory.KindBuild, "add a flag")
+	if res.Outcome != OutcomeEscalated || !strings.Contains(res.Reason, "moved") || len(c.opened) != 0 {
+		t.Errorf("got %s (%s), opened %v", res.Outcome, res.Reason, c.opened)
+	}
+}
+
+func TestOpenPRClosesRacedBranch(t *testing.T) {
+	f := &fakeAgents{replies: map[string][]string{"claude": {"design", push, pr}, "grok-bot": {approve}, "gemini": {approve}, "claude-reviewer": {approve}}}
+	c := &fakeCI{verdicts: []string{"pass"}, prSHA: strings.Repeat("c", 40)}
+	res := (&Runner{Agents: f, CI: c, CIPoll: time.Millisecond}).Run(context.Background(), factory.KindBuild, "add a flag")
+	if res.Outcome != OutcomeEscalated || !strings.Contains(res.Reason, "closed it") || len(c.closed) != 1 || c.closed[0] != 7 {
+		t.Errorf("got %s (%s), closed %v", res.Outcome, res.Reason, c.closed)
+	}
+}
+
+func TestWithReviewedSHA(t *testing.T) {
+	sha := strings.Repeat("a", 40)
+	got := withReviewedSHA("## Why\nx\n  Reviewed-SHA: "+strings.Repeat("f", 40)+"\n\n", sha)
+	if got != "## Why\nx\n\nReviewed-SHA: "+sha+"\n" {
+		t.Errorf("got %q", got)
 	}
 }

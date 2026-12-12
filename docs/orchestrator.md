@@ -35,7 +35,7 @@ design(claude) → implement(claude) → ci(GitHub Actions) ─fail→ fix(claud
                review(grok-bot, gemini, claude-reviewer) ─reject───────────────┘
                                          │ all approve
                                          ▼
-                                  open-pr(claude) → pr-opened
+                     open-pr(claude writes, orchestrator opens) → pr-opened
 ```
 
 - A failed CI run or a rejected review uses one fix round.
@@ -53,7 +53,7 @@ Control reads only the last JSON line of a reply, never free text.
 |---|---|
 | implement, fix | `{"branch":"feat/...","sha":"<40-hex pushed commit>"}` |
 | review | `{"verdict":"approve"\|"reject","findings":["..."]}` (reject needs findings) |
-| open-pr | `{"pr":"<url>"}` |
+| open-pr | `{"title":"...","body":"..."}`; the orchestrator opens the PR if the branch head is still the reviewed SHA |
 
 ## CI step
 
@@ -72,7 +72,28 @@ claude commits and pushes; the orchestrator reads GitHub Actions for that commit
 | `cancelled`, `skipped`, other; `.github/` changed; SHA mismatch; no result in time; API error | escalate |
 
 Checked on GitHub 2026-12-06 (PR #12): job `test` shows as check run `test` (one per push and pull_request event), and its check-run id fetches the job log.
-Needs a token that reads checks, Actions logs and contents (`GITHUB_TOKEN`, `GITHUB_REPOSITORY`).
+Needs a host token that reads checks, Actions logs and contents and opens PRs (`GITHUB_TOKEN`, `GITHUB_REPOSITORY`; `gh auth token` works).
+
+## GitHub access
+
+| Who | Token | Can |
+|---|---|---|
+| claude (sandbox) | `GITHUB_PUSH_TOKEN`: fine-grained PAT, this repo, Contents read/write | clone, fetch, push any branch but `main` (the prompt limits it to `feat/*`). Injected by the egress gateway (`agents/github-push.yaml`); never in the sandbox |
+| orchestrator (host) | `GITHUB_TOKEN` | read CI, open the PR |
+| human | own login | merge |
+
+claude's token has no Pull requests or Workflows permission, so it cannot open or merge PRs or push `.github/workflows/`.
+The ruleset blocks pushes to `main` (bypass is PR-only).
+Anything that invokes Agent `claude` directly (orchestrator, conductor's `invoke_agent`, kagent-chat) can make it push; claude as router's subAgent cannot.
+
+The PAT acts as dak2, so GitHub cannot tell claude's pushes from yours. A misled claude can push to or delete other branches,
+including an open PR's, and can push to its own PR after review. So:
+
+- The orchestrator ends each PR body with `Reviewed-SHA: <sha>`, and closes a PR whose head moved while it was opened.
+- `scripts/harness-loop.sh` merges only when that trailer equals the PR head.
+- Before a manual merge, check the head matches `Reviewed-SHA` and no one else's branch changed.
+
+A bot account or GitHub App plus a branch ruleset would enforce `feat/*`; not done yet (decision #40).
 GitHub-hosted runners only: the repo goes public, and a self-hosted runner would run fork PRs on the desktop.
 
 ## Routing

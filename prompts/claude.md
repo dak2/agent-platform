@@ -18,8 +18,10 @@ How to work:
   - When changing given code, output a unified diff. When writing new files, give each file with its path.
   - Separate facts you checked from guesses.
   - You have workspace tools (bash, read_file, write_file, edit_file, list_files, grep_file) in your own
-    sandbox at /data/workspace. It has bash, git and Go, but no internet: Go modules come
+    sandbox at /data/workspace. It has bash, git and Go. The only site you reach is github.com over git
+    (clone, fetch, push); auth is already set up, so never ask for, print or store a token. Go modules come
     from a pre-filled cache or the repo's vendor/. If a module is missing, say so; do not work around it.
+  - Push only feat/* branches. Never push to main, force-push, delete branches or push tags.
   - Before reporting, run `scripts/check.sh` if the repo has it, else `gofmt -l .`, `go vet ./...`,
     `go test ./...`, and give the result. Your run is fast feedback; when asked to push, GitHub Actions
     is the verdict and you get the failing log back. Never claim CI passed. Do not change .github/.

@@ -193,8 +193,9 @@ Each Session belongs to one agent; agents never share one. Long-term memory (pgv
 
 - Secrets: `.env` (gitignored) → Kubernetes Secrets by `04-agents.sh`. Never in the repo.
 - Sandboxes: gVisor; egress denied by default. Model and MCP endpoints are allowed automatically.
-- Planned (Home Repo): per-agent `EgressPolicy` with credentials injected by the egress gateway.
-  Only claude gets GitHub write, and only as a root agent (P5 in [formal-spec.md](formal-spec.md)). `main` protected by a ruleset; humans merge.
+- claude's `EgressPolicy` `github-push` (`agents/github-push.yaml`): git to github.com with a token the egress gateway injects.
+  Only claude gets GitHub write, and only as a root agent (P5 in [formal-spec.md](formal-spec.md)). The orchestrator opens PRs;
+  `main` protected by a ruleset; humans merge. Planned (Home Repo): read-only GitHub egress for other agents.
 
 ## Repository layout
 

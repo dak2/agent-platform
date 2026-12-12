@@ -23,6 +23,16 @@ metadata:
   namespace: kagent
 spec:
   kagent: {}
+  # Not a credential: git sends this placeholder, and the egress gateway replaces it only on origins whose
+  # EgressPolicy carries a Secret (github-push, claude only). Not credentialRef: kagent 1.0.1 does not serve it.
+  #   https://git-scm.com/docs/git-config#ENVIRONMENT
+  env:
+    - name: GIT_CONFIG_COUNT
+      value: "1"
+    - name: GIT_CONFIG_KEY_0
+      value: http.https://github.com/.extraHeader
+    - name: GIT_CONFIG_VALUE_0
+      value: "Authorization: Basic kagent-credential-injected"
   workload:
     image: ghcr.io/dak2/agent-platform/muse-runtime@sha256:6c37c59a0e4720c2aa63380e7698199dcfe41185ca2a1ad85c54cccd5221352f  # sha-20f1aaa
   substrate:
