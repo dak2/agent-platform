@@ -34,6 +34,9 @@ spec:
     - name: GIT_CONFIG_VALUE_0
       value: "Authorization: Basic kagent-credential-injected"
   workload:
+    # Not left stale: the image bakes in go.sum's modules offline, so a go.sum change needs a rebuild and a new pin.
+    #   `go test ./agents` fails until this matches `sha256sum go.sum`.
+    # go.sum sha256: bff79360e9706b05de6a9eb1d3ad99002c1e65e52b78c6d94c2b52df622a3c3f
     image: ghcr.io/dak2/agent-platform/muse-runtime@sha256:6c37c59a0e4720c2aa63380e7698199dcfe41185ca2a1ad85c54cccd5221352f  # sha-20f1aaa
   substrate:
     workerPoolRef:
