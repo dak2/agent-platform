@@ -133,6 +133,9 @@ func proposeCmd(args []string) (int, error) {
 	}
 	defer unlock()
 	r := newRunner(c)
+	if r.Reviewers, err = deployedReviewers(ctx, c); err != nil {
+		return 0, err
+	}
 	var results []orchestrator.Result
 	for _, cl := range picked {
 		// Not start more after the deadline: a cancelled run would be recorded and its evidence spent unworked.

@@ -56,6 +56,8 @@ type Runner struct {
 	// Not wait forever: a workflow that never starts would hold the loop, so a missing result escalates.
 	CIWait time.Duration
 	CIPoll time.Duration
+	// Reviewers for the review step; nil means factory.Reviewers. Set from factory.ActiveReviewers.
+	Reviewers []factory.Agent
 }
 
 const (
@@ -241,7 +243,16 @@ func (r *Runner) base() string {
 
 func (s *run) review(ctx context.Context) factory.Event {
 	var all []string
-	for _, a := range factory.Reviewers {
+	reviewers := s.r.Reviewers
+	if reviewers == nil {
+		reviewers = factory.Reviewers
+	}
+	// Not approve with too few reviewers: an empty list would approve unseen work.
+	if len(reviewers) < factory.MinReviewers {
+		s.note(factory.StepReview, "", factory.EvFailed, fmt.Errorf("%d reviewers, need %d", len(reviewers), factory.MinReviewers), nil)
+		return factory.EvFailed
+	}
+	for _, a := range reviewers {
 		text, err := s.call(ctx, a, reviewPrompt(a, s.task, s.design, s.work))
 		e, f := factory.EvFailed, []string(nil)
 		if err == nil {

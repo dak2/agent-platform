@@ -43,6 +43,7 @@ design(claude) → implement(claude) → ci(GitHub Actions) ─fail→ fix(claud
 - One kagent session per agent per task, so claude keeps its design and clone, and reviewers keep context.
 - The author never reviews: claude writes; grok-bot, gemini and claude-reviewer review (`factory.Reviewers`, tested).
   claude-reviewer runs the same model as a separate agent, so it has its own session and never sees claude's reasoning.
+- Only deployed reviewers run (`list_agents`; grok-bot is absent without `XAI_API_KEY`). Fewer than `factory.MinReviewers` (2) stops `run`/`propose` before any call.
 
 ## Reply protocol
 

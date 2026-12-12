@@ -60,3 +60,26 @@ func TestStepAgent(t *testing.T) {
 		t.Error("no reviewers")
 	}
 }
+
+func TestActiveReviewers(t *testing.T) {
+	cases := []struct {
+		deployed []Agent
+		want     []Agent
+		ok       bool
+	}{
+		{[]Agent{Claude, ClaudeReviewer, Gemini, GrokBot}, Reviewers, true},
+		// No XAI key: 04 skips grok-bot.
+		{[]Agent{Claude, ClaudeReviewer, Gemini}, []Agent{Gemini, ClaudeReviewer}, true},
+		{[]Agent{Claude, ClaudeReviewer}, []Agent{ClaudeReviewer}, false},
+		{nil, nil, false},
+	}
+	for _, c := range cases {
+		got, ok := ActiveReviewers(c.deployed)
+		if !slices.Equal(got, c.want) || ok != c.ok {
+			t.Errorf("%v: got %v,%v want %v,%v", c.deployed, got, ok, c.want, c.ok)
+		}
+		if slices.Contains(got, Claude) {
+			t.Errorf("%v: author reviews", c.deployed)
+		}
+	}
+}
