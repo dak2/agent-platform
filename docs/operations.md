@@ -22,6 +22,7 @@ cp .env.example .env && $EDITOR .env   # API keys, Grafana password
 ./scripts/02-observability.sh          # Tempo, Loki, kube-prometheus-stack, OTel Collector
 ./scripts/03-kagent.sh                 # kagent 1.0.1 + Agent Substrate, wired to OTel
 ./scripts/04-agents.sh                 # Secrets, ModelConfigs, Harness, agents, conductor, router
+                                       # (empty XAI_API_KEY skips grok-bot; empty META_MODEL_API_KEY puts conductor/router on claude)
 ./scripts/09-local-llm.sh              # Ollama on the host GPU for scribe (optional, sudo, after 01 and 03)
 ./scripts/05-smoke-test.sh             # one round trip per agent
 ./scripts/doctor.sh                    # roadmap checks from 05's traces and metrics; report to paste back

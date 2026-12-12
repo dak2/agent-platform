@@ -48,7 +48,10 @@ fi
 # Not `id -nG "$USER"`: it reads /etc/group, so it passes before the new group reaches this login.
 if ! id -nG | grep -qw docker; then
   sudo usermod -aG docker "$USER"
-  echo "Added you to the docker group. Log out, log back in, then rerun."
+  # Not "open a new terminal": desktop terminals inherit the old login session's groups.
+  echo "Added you to the docker group. It applies only to a new login session:"
+  echo "  log out of the desktop completely (or reboot), log back in, then rerun this script."
+  echo "  To continue in this terminal only: newgrp docker, then rerun."
   exit 0
 fi
 
