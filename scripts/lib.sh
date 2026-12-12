@@ -22,9 +22,10 @@ CLUSTER_NAME="${CLUSTER_NAME:-agents}"
 VOLUMES_DIR="${VOLUMES_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/agent-platform/volumes}"
 OTEL_ENDPOINT="http://otel-collector.telemetry.svc.cluster.local:4317"
 
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/agent-platform"
 # Host CLIs pinned by flake.lock, linked by 00-prereqs.sh.
 # Not left to the caller's PATH: systemd units and fresh shells must run the same versions as `nix develop`.
-TOOLS="${XDG_STATE_HOME:-$HOME/.local/state}/agent-platform/tools"
+TOOLS="$STATE/tools"
 if [[ -d "$TOOLS/bin" ]]; then
   PATH="$TOOLS/bin:$PATH"
   cmp -s "$ROOT/flake.lock" "$TOOLS.flake.lock" || echo "warning: flake.lock changed; rerun scripts/00-prereqs.sh" >&2
@@ -40,6 +41,13 @@ missing_agents() { local a; for a in "${!AGENT_KEY[@]}"; do has_key "${AGENT_KEY
 # Not muse without its key: conductor/router would fail every call. claude is the documented fallback.
 # Not claude: conductor and router are ADK agents, which cannot use the Claude plan, so claude there bills the API key.
 orchestrator_model() { if has_key META_MODEL_API_KEY; then echo muse; else echo gemini; fi; }
+
+# Not a git commit: .env and uncommitted edits also change what 04 deploys.
+# Not the whole .env: host-only keys (codex's push token, harness loop, Slack) never reach the cluster.
+agent_config_hash() {
+  (cd "$ROOT" && cat agents/*.yaml prompts/* skills/kagent.yaml 2>/dev/null
+    grep -Ev '^(GITHUB_PUSH_TOKEN|FACTORY_|SLACK_)' .env 2>/dev/null) | sha256sum | cut -d' ' -f1
+}
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 need() { command -v "$1" >/dev/null 2>&1 || { echo "missing: $1" >&2; exit 1; }; }

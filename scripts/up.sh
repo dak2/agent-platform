@@ -7,7 +7,6 @@
 # Not a copy of the numbered scripts: they stay the one place each step lives; this only orders them.
 source "$(dirname "$0")/lib.sh"
 S="$ROOT/scripts"
-STATE="${XDG_STATE_HOME:-$HOME/.local/state}/agent-platform"
 # Not a bare flag file: it holds the node's container ID, so a recreated cluster reruns setup by itself.
 MARK="$STATE/up.done"
 NODE="$CLUSTER_NAME-control-plane"

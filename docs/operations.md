@@ -43,7 +43,7 @@ Step by step, in this order:
 ./scripts/doctor.sh                    # roadmap checks from 05's traces and metrics; report to paste back
 ./scripts/06-open.sh                   # open Grafana
 ./scripts/07-remote-access.sh          # Tailscale serve for other devices (optional)
-./scripts/08-terminal-access.sh        # MCP port-forward service, kagent-chat, Claude Code MCP (optional)
+./scripts/08-terminal-access.sh        # MCP port-forward service, kagent-chat, factory, Claude Code MCP (optional)
 ./scripts/10-intake.sh                 # Slack commands to the orchestrator (optional, after 08; see remote-command.md)
 ```
 
@@ -90,15 +90,9 @@ sudo install -m 0644 /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /e
 sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
 ```
 
-3. With `08`'s port-forward running:
+3. `factory build "<task>"` (see [Give the factory a task](#give-the-factory-a-task)).
 
-```bash
-CGO_ENABLED=0 go build -o bin/orchestrator ./cmd/orchestrator
-set -a; . ./.env; set +a
-GITHUB_TOKEN=$(gh auth token) bin/orchestrator run -kind build "<task>" | tee /tmp/build.json
-```
-
-Exit 0 with `pr` = done: review and merge the PR by hand. Exit 2 = escalated: `reason` and `trace` say where.
+Exit 0 with `PR:` = done: review and merge the PR by hand. Exit 2 = escalated: `reason` and the saved JSON's `trace` say where.
 Rotate the PAT: new value in `.env`. If codex's login expires or is revoked, `codex-check` fails: sign in again as in 2.
 Clones pile up in `~/.local/state/agent-platform/codex-work/`; delete old ones when you like.
 
@@ -197,6 +191,25 @@ git pull && ./scripts/apply-skills.sh   # patch every AgentTemplate, wait for ne
 ```
 
 The harness loop runs it too. Only Sessions created afterwards see the new skills.
+
+## Give the factory a task
+
+`08` links `~/.local/bin/factory` to `bin/factory` (Ubuntu puts `~/.local/bin` on `PATH` at login).
+
+```bash
+factory build                         # opens $EDITOR (nano if unset): write the request in any language, save, close
+factory build "AGENTS.md を直して"     # one line
+factory build < task.txt              # from a file
+factory research "..."                # other kinds: design, review, research, critique, write
+factory last                          # summary of the last run
+```
+
+It loads the pinned tools and `.env`, builds the orchestrator (cached), starts the MCP port-forward if it is
+stopped, takes `GITHUB_TOKEN` from `gh auth token` for `build` (and stops early if `GITHUB_PUSH_TOKEN` or codex's
+login is missing), and warns when `agents/`, `prompts/`, `skills/` or
+`.env` changed since `04` last ran (rerun `04`). Each run keeps its request and result JSON in
+`~/.local/state/agent-platform/runs/`; the summary prints outcome, PR URL, reason or the answer.
+Exit codes are the orchestrator's: 0 done, 2 escalated or needs a human, 1 error.
 
 ## Talk to agents
 

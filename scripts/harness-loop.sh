@@ -6,7 +6,6 @@ need git; need gh; need jq; need go; need kubectl
 
 : "${FACTORY_BOT:?claude GitHub login}" "${FACTORY_HUMANS:?comma-separated human logins}"
 REPO="${GITHUB_REPOSITORY:-dak2/agent-platform}"
-STATE="${XDG_STATE_HOME:-$HOME/.local/state}/agent-platform"
 WORK="$STATE/harness"
 ORCH="$ROOT/bin/orchestrator"
 mkdir -p "$WORK"
