@@ -77,7 +77,7 @@ func (r *Runner) Run(ctx context.Context, kind factory.Kind, task string) Result
 	t := factory.Route(kind)
 	switch {
 	case t.Human:
-		return Result{Outcome: OutcomeHuman, Reason: "no route for kind " + string(kind)}
+		return Result{Outcome: OutcomeHuman, Reason: fmt.Sprintf("no route for kind %q", kind)}
 	case t.Loop:
 		return r.loop(ctx, task)
 	}

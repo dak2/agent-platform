@@ -85,6 +85,10 @@ func runCmd(args []string) (int, error) {
 	if err := fs.Parse(args); err != nil {
 		return 0, err
 	}
+	// Not route an empty kind to a human: it is a typo, usually -kind placed after the task, where flag parsing has stopped.
+	if *kind == "" {
+		return 0, fmt.Errorf("missing -kind (put flags before the task); kinds: %s", kinds())
+	}
 	task := strings.Join(fs.Args(), " ")
 	if task == "" {
 		b, err := io.ReadAll(os.Stdin)
