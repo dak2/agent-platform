@@ -13,11 +13,16 @@ cp .env.example .env && $EDITOR .env   # API keys, Grafana password
 ./scripts/04-agents.sh                 # Secrets, ModelConfigs, Harness, agents, conductor, router
 ./scripts/09-local-llm.sh              # Ollama on the host GPU for scribe (optional, sudo, after 01 and 03)
 ./scripts/05-smoke-test.sh             # one round trip per agent
+./scripts/doctor.sh                    # roadmap checks from 05's traces and metrics; report to paste back
 ./scripts/06-open.sh                   # open Grafana
 ./scripts/07-remote-access.sh          # Tailscale serve for other devices (optional)
 ./scripts/08-terminal-access.sh        # MCP port-forward service, kagent-chat, Claude Code MCP (optional)
 ./scripts/10-intake.sh                 # Slack commands to the orchestrator (optional, after 08; see remote-command.md)
 ```
+
+After `08`, `./scripts/doctor.sh --active` also runs roadmap checks 10–12: it invokes agents
+(spends tokens), annotates AgentTemplate `gemini` and needs Go or `bin/orchestrator`.
+Reports go to `~/.local/state/agent-platform/doctor-*.md`.
 
 Scripts are idempotent. After a reboot: `docker start agents-control-plane`.
 

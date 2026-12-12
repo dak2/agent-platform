@@ -100,6 +100,8 @@ bin/orchestrator run -kind build "add a --json flag to kagent-chat"   # needs GI
 git diff --name-only origin/main... | bin/orchestrator merge-mode -before 0.82 -after 0.85
 scripts/check.sh                                   # what CI runs
 bin/orchestrator propose -dry-run                  # harness loop; see harness-loop.md
+bin/orchestrator probe                             # each reviewer/implementer answers in the reply protocol
+bin/orchestrator probe -sandbox claude             # claude runs Go in its sandbox (roadmap check 12)
 ```
 
 Output is JSON on stdout. Exit: 0 answered / pr-opened / auto, 2 escalated / human, 1 error.

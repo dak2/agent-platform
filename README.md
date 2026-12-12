@@ -31,6 +31,7 @@ cp .env.example .env && $EDITOR .env
 ./scripts/04-agents.sh
 ./scripts/09-local-llm.sh     # optional: Ollama on the host GPU for scribe (uses sudo)
 ./scripts/05-smoke-test.sh
+./scripts/doctor.sh           # checks the open items in docs/roadmap.md
 ./scripts/06-open.sh          # Grafana: http://localhost:3000/d/agents-overview
 ```
 
