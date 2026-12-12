@@ -200,6 +200,7 @@ Each Session belongs to one agent; agents never share one. Long-term memory (pgv
 
 ```
 .env.example                  API keys, Grafana password, pinned versions
+flake.nix, flake.lock         host CLIs pinned by Nix (built by 00, found by lib.sh)
 kind-config.yaml              kind cluster, ports 3000/9090 on 127.0.0.1
 scripts/00..08                prereqs → cluster → observability → kagent → agents → smoke test → open → remote → terminal
 scripts/09-local-llm.sh       host Ollama + GPU exporter for scribe (optional)

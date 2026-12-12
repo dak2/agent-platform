@@ -14,7 +14,7 @@ log "Building orchestrator and intake"
 # Not without linger: the user service would stop at logout (08 enables it).
 log "Installing user service intake"
 mkdir -p ~/.config/systemd/user
-sed "s#%h/Dev/Sources/agent-platform#$ROOT#g" "$ROOT/systemd/intake.service" > ~/.config/systemd/user/intake.service
+sed -e "s#%h/Dev/Sources/agent-platform#$ROOT#g" -e "s#%h/.local/state/agent-platform/tools#$TOOLS#g" "$ROOT/systemd/intake.service" > ~/.config/systemd/user/intake.service
 systemctl --user daemon-reload
 systemctl --user enable --now intake.service
 systemctl --user restart intake.service

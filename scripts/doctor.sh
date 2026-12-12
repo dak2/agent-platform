@@ -208,6 +208,18 @@ elif [[ -n "$stale" ]]; then res 14 FAIL "no ready revision with skills: $stale 
 else res 14 PASS "every AgentTemplate pins $pin and every Agent is ready on it"
 fi
 
+log "15 pinned host tools in use"
+# Not `command -v` alone: a stray /usr/local/bin/kind before the flake build would pass it.
+have_docker=$(docker version --format '{{.Server.Version}}' 2>/dev/null || true)
+have_containerd=$(dpkg-query -W -f='${Version}' containerd.io 2>/dev/null || true)
+if [[ ! -x "$TOOLS/bin/kind" ]]; then res 15 FAIL "no $TOOLS (run 00-prereqs.sh)"
+elif ! cmp -s "$ROOT/flake.lock" "$TOOLS.flake.lock"; then res 15 FAIL "tools built from an older flake.lock (run 00-prereqs.sh)"
+elif [[ "$(command -v kind)" != "$TOOLS/bin/kind" ]]; then res 15 FAIL "kind resolves to $(command -v kind), not $TOOLS"
+elif [[ "$have_docker" != "$DOCKER_VERSION" ]]; then res 15 FAIL "Docker '$have_docker', want $DOCKER_VERSION"
+elif [[ "${have_containerd%%~*}" != "$CONTAINERD_VERSION" ]]; then res 15 FAIL "containerd.io '$have_containerd', want $CONTAINERD_VERSION"
+else res 15 PASS "tools from flake.lock, Docker $have_docker, containerd $CONTAINERD_VERSION"
+fi
+
 mkdir -p "$STATE"
 {
   echo "# doctor $(date -Is)"
