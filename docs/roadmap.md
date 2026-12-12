@@ -23,6 +23,7 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 13 | `kagent-postgresql` and `rustfs-data` bind to `agent-platform-*` PVs, and after `kind delete cluster` + `01`–`04` old Sessions are listed and resume | Fix the PV `storageClassName` / `claimRef`. If Sessions list but do not resume, history is still readable in PostgreSQL |
 | 14 | Workers pull `ghcr.io/dak2/agent-platform/skills` (new GHCR packages may start private) and every Agent starts with the 24 principle skills (`doctor.sh` 14); `kubectl patch` on templates gives new revisions | Make the package public or add an image pull secret; if an agent fails, check its logs for `failed to load skills` |
 | 15 | `00` on bare Ubuntu: Docker `29.10.2` + containerd `2.4.3-1` install from the apt repo, the flake builds (claude-code is unfree, so it downloads instead of coming from the binary cache), and `01`–`05` work with helm 4.3 (`02` forces client-side apply) and kind 0.33 (its default node image digest is `KIND_NODE_IMAGE`); `doctor.sh` 15 checks the pins are in use | helm: drop `--server-side=false` in `02` only after a chart bump is tested; kind: pin 0.32 by release sha256 in `flake.nix` |
+| 16 | `down.sh` then `up.sh` (and a reboot then `up.sh`) bring every pod and Agent back Ready with old Sessions listed; `up.sh` on a fresh clone runs the setup without manual steps | Run the failing numbered script by hand and fix its order or wait in `up.sh` |
 
 ## Phases
 

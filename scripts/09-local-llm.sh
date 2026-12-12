@@ -2,6 +2,10 @@
 source "$(dirname "$0")/lib.sh"
 need docker; need kubectl; need jq; need curl
 
+# Not checked at the end: run before 02/03, it half-applied and left no EndpointSlice or ScrapeConfig.
+{ kubectl -n kagent get modelconfig && kubectl -n telemetry get scrapeconfig; } >/dev/null 2>&1 \
+  || { echo "Run 02-observability.sh and 03-kagent.sh first (or scripts/up.sh)." >&2; exit 1; }
+
 MODEL="${LOCAL_LLM_MODEL:-qwen3.5:9b}"
 PORT=11434
 GPU_EXPORTER="${LOCAL_LLM_GPU_EXPORTER:-1}"

@@ -15,15 +15,30 @@ By hand on bare Ubuntu: `sudo apt-get install -y git`, then Nix
 | inotify limits | `/etc/sysctl.d/99-kind.conf` | `00` |
 | NVIDIA driver, Ollama | Ubuntu, `09` | Not pinned yet |
 
+One command each (**Unverified**):
+
 ```bash
 cp .env.example .env && $EDITOR .env   # API keys, Grafana password
+./scripts/up.sh                # first run: 00-04, 09, 08, 10 in order; later: start the stopped node and services
+./scripts/up.sh --setup        # rerun the numbered scripts (after git pull or a .env change)
+./scripts/up.sh --no-llm       # skip 09 (also skipped without a working nvidia-smi); --smoke adds 05 (tokens)
+./scripts/down.sh              # stop intake, harness timer, MCP forward, Ollama, GPU exporter, kind node; nothing lost
+./scripts/down.sh --delete     # also kind delete cluster; Session history stays, up.sh rebuilds the rest
+```
+
+`up.sh` stops after `00` adds the docker group: log in again, then rerun it. `10` runs only with
+`SLACK_APP_TOKEN` set. Only enabled units start, so the harness timer stays off until you enable it.
+
+Step by step, in this order:
+
+```bash
 ./scripts/00-prereqs.sh                # Docker, inotify limits, CLIs into ~/.local/state/agent-platform/tools
 ./scripts/01-cluster.sh                # kind cluster (k8s 1.37)
 ./scripts/02-observability.sh          # Tempo, Loki, kube-prometheus-stack, OTel Collector
 ./scripts/03-kagent.sh                 # kagent 1.0.1 + Agent Substrate, wired to OTel
 ./scripts/04-agents.sh                 # Secrets, ModelConfigs, Harness, agents, conductor, router
                                        # (empty XAI_API_KEY skips grok-bot; empty META_MODEL_API_KEY puts conductor/router on claude)
-./scripts/09-local-llm.sh              # Ollama on the host GPU for scribe (optional, sudo, after 01 and 03)
+./scripts/09-local-llm.sh              # Ollama on the host GPU for scribe (optional, sudo, after 02 and 03)
 ./scripts/05-smoke-test.sh             # one round trip per agent
 ./scripts/doctor.sh                    # roadmap checks from 05's traces and metrics; report to paste back
 ./scripts/06-open.sh                   # open Grafana
@@ -36,7 +51,7 @@ After `08`, `./scripts/doctor.sh --active` also runs roadmap checks 10–12: it 
 (spends tokens), edits then restores `gemini.md` in ConfigMap `agent-prompts` and needs Go or `bin/orchestrator`.
 Reports go to `~/.local/state/agent-platform/doctor-*.md`.
 
-Scripts are idempotent. After a reboot: `docker start agents-control-plane`.
+Scripts are idempotent. After a reboot: `./scripts/up.sh`.
 
 Scripts and systemd units put `~/.local/state/agent-platform/tools/bin` first on `PATH` (`lib.sh`), so they
 never run whatever else is installed. For an interactive shell with the same tools: `nix develop`
@@ -53,7 +68,7 @@ Gotchas:
 ## Session history
 
 History lives in `~/.local/share/agent-platform/volumes` and survives `kind delete cluster`.
-Back it up with the cluster stopped (`docker stop agents-control-plane`), or the copy may be torn.
+Back it up with the cluster stopped (`./scripts/down.sh`), or the copy may be torn.
 
 ```bash
 kagent agent session delete <id>            # purge one Session (history and snapshot); --force if a turn is running
