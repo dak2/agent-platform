@@ -61,7 +61,8 @@
       });
 
       devShells = forAll (pkgs: {
-        default = pkgs.mkShellNoCC { packages = [ (tools pkgs) ]; };
+        # Not cgo: this go defaults CGO_ENABLED=1, and mkShellNoCC has no C compiler.
+        default = pkgs.mkShellNoCC { packages = [ (tools pkgs) ]; CGO_ENABLED = "0"; };
       });
 
       checks = forAll (pkgs: {

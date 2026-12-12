@@ -29,6 +29,9 @@ if [[ -d "$TOOLS/bin" ]]; then
   PATH="$TOOLS/bin:$PATH"
   cmp -s "$ROOT/flake.lock" "$TOOLS.flake.lock" || echo "warning: flake.lock changed; rerun scripts/00-prereqs.sh" >&2
 fi
+# Not cgo: Nix's go defaults CGO_ENABLED=1 and the host has no gcc; nothing here needs C.
+# https://pkg.go.dev/cmd/cgo
+export CGO_ENABLED="${CGO_ENABLED:-0}"
 
 # Not required keys: an empty one skips its agent, and rerunning 04 after filling it in adds the agent.
 declare -A AGENT_KEY=([grok-bot]=XAI_API_KEY)

@@ -3,6 +3,8 @@
 # Needs Go (go.mod version) and git. YAML/JSON parsing is a Go test (internal/filecheck).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Not cgo: same as lib.sh, so the desktop runs this without gcc.
+export CGO_ENABLED="${CGO_ENABLED:-0}"
 
 echo "== gofmt"
 bad=$(gofmt -l .)
