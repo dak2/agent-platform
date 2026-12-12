@@ -79,3 +79,7 @@ for a in claude claude-reviewer gemini grok-bot scribe conductor router; do
     || kubectl -n kagent get "agent/$a" -o jsonpath='{.status.conditions}'; echo
 done
 kagent agent list 2>/dev/null || kubectl -n kagent get agents
+
+# Not checked here: `factory` compares it before each run and warns that the agents run an old config.
+mkdir -p "$STATE"
+agent_config_hash > "$STATE/04.applied"

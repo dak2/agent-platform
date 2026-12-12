@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Give the factory a request in one short command. Usage: factory help; docs/operations.md (Give the factory a task).
+# Not a Go subcommand: it wires host state (gh login, port-forward, 04 stamp) that the orchestrator should not know about.
+# Not run from the repo copy only: 08 links ~/.local/bin/factory here, so `git pull` updates it.
+source "$(dirname "$(readlink -f "$0")")/../scripts/lib.sh"
+
+RUNS="$STATE/runs"
+# Not bin/orchestrator: harness-loop.sh rebuilds that from main mid-run.
+ORCH="$STATE/factory/orchestrator"
+URL="${KAGENT_MCP_URL:-http://127.0.0.1:8083/mcp}"
+
+help() {
+  cat <<EOF
+usage:
+  factory build                  write the request in \$EDITOR (any language), save and close to start
+  factory build "fix the typo"   one line
+  factory build < task.txt       from a file
+  factory last                   summary of the last run
+kinds: ${KINDS[*]}
+Results: $RUNS
+EOF
+}
+
+build_orch() {
+  mkdir -p "${ORCH%/*}"
+  # Not skipped when up to date: go's build cache makes a no-op build take about a second.
+  (cd "$ROOT" && go build -o "$ORCH" ./cmd/orchestrator)
+}
+
+summary() { # result.json
+  jq -r '
+    "outcome: \(.outcome)  rounds: \(.rounds)"
+    + (if .pr then "\nPR: \(.pr)" else "" end)
+    + (if .reason then "\nreason: \(.reason)" else "" end)
+    + (if (.findings // []) != [] then "\nfindings:\n" + (.findings | map("  - " + .) | join("\n")) else "" end)
+    + (if .text and (.pr | not) then "\n\n\(.text)" else "" end)' "$1"
+}
+
+edit_task() { # file
+  local ed="${VISUAL:-${EDITOR:-}}"
+  [[ -n $ed ]] || ed="$(command -v nano || command -v vi)"
+  printf '\n# Write the %s request above. Lines starting with # are ignored; an empty request cancels.\n' "$KIND" > "$1"
+  $ed "$1" </dev/tty >/dev/tty
+  grep -v '^#' "$1" > "$1.tmp" && mv "$1.tmp" "$1" || : > "$1"
+}
+
+# Not checked by the orchestrator: a missing forward fails late with a dial error that does not say what to run.
+mcp_up() { curl -s -o /dev/null --max-time 3 "$URL"; }
+ensure_mcp() {
+  mcp_up && return 0
+  systemctl --user start kagent-mcp-forward.service 2>/dev/null || true
+  for _ in $(seq 1 10); do mcp_up && return 0; sleep 1; done
+  echo "factory: kagent is not reachable at $URL. Start the platform: $ROOT/scripts/up.sh" >&2
+  exit 1
+}
+
+warn_stale() {
+  local applied
+  applied="$(cat "$STATE/04.applied" 2>/dev/null || true)"
+  [[ $applied == "$(agent_config_hash)" ]] && return 0
+  echo "warning: agents/, prompts/, skills/ or .env changed since 04 ran; agents use the old config. Run: $ROOT/scripts/04-agents.sh" >&2
+}
+
+build_orch
+# Not a copy of the list: the orchestrator's usage line is the one source of kinds.
+mapfile -t KINDS < <("$ORCH" 2>&1 | sed -n 's/.*kinds: //p' | tr -d ' ' | tr ',' '\n')
+KIND="${1:-help}"
+case "$KIND" in
+  help | -h | --help) help; exit 0 ;;
+  last)
+    f="$(ls -1 "$RUNS"/*.json 2>/dev/null | tail -n1)"
+    [[ -n $f ]] || { echo "factory: no runs yet" >&2; exit 1; }
+    echo "$f"; summary "$f"; exit 0 ;;
+esac
+[[ " ${KINDS[*]} " == *" $KIND "* ]] || { echo "factory: unknown kind '$KIND'" >&2; help >&2; exit 1; }
+shift
+
+# Not after the request: a long request typed against a stopped platform would be wasted.
+ensure_mcp
+warn_stale
+if [[ $KIND == build ]]; then
+  # Not required for other kinds: only build waits on CI and opens a PR.
+  GITHUB_TOKEN="${GITHUB_TOKEN:-$(gh auth token 2>/dev/null || true)}"
+  [[ -n $GITHUB_TOKEN ]] || { echo "factory: no GitHub token. Run: gh auth login" >&2; exit 1; }
+  export GITHUB_TOKEN
+fi
+
+mkdir -p "$RUNS"
+# Not seconds alone: two runs in the same second would share files.
+id="$(date +%Y%m%d-%H%M%S)-$$-$KIND"
+TASK="$RUNS/$id.task.txt"
+if [[ $# -gt 0 ]]; then
+  printf '%s\n' "$*" > "$TASK"
+elif [[ ! -t 0 ]]; then
+  cat > "$TASK"
+else
+  edit_task "$TASK"
+fi
+grep -q '[^[:space:]]' "$TASK" || { rm -f "$TASK"; echo "factory: empty request, nothing to do" >&2; exit 1; }
+
+OUT="$RUNS/$id.json"
+log "Running $KIND (a build can take tens of minutes; Ctrl-C stops it). Request: $TASK"
+set +e
+"$ORCH" run -kind "$KIND" < "$TASK" > "$OUT"
+code=$?
+set -e
+if [[ ! -s $OUT ]]; then
+  rm -f "$OUT"
+  echo "factory: run failed (exit $code); the request is kept in $TASK" >&2
+  exit "$code"
+fi
+echo
+summary "$OUT"
+echo
+echo "Full result: $OUT"
+exit "$code"
