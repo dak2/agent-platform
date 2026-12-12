@@ -3,9 +3,11 @@
 # Not a reused Session: it freezes config at creation, so traces would miss telemetry changes.
 source "$(dirname "$0")/lib.sh"
 need kagent; need jq
+mapfile -t SKIP < <(missing_agents)
 
 for a in claude claude-reviewer gemini grok-bot scribe; do
   log "$a"
+  if [[ " ${SKIP[*]} " == *" $a "* ]]; then echo "skip: ${AGENT_KEY[$a]} is empty in .env"; continue; fi
   if [[ $a == scribe ]] && ! kubectl -n llm get endpointslice ollama-host >/dev/null 2>&1; then
     echo "skip: run scripts/09-local-llm.sh first"; continue
   fi
@@ -22,11 +24,13 @@ if kubectl -n llm get endpointslice ollama-host >/dev/null 2>&1; then
     || echo "!! scribe tool call failed: model lacks tools support or num_ctx is too small (see docs/operations.md)"
 fi
 
-log "conductor (calls the other agents and merges)"
+# Not grok-bot alone as the second voice: without XAI_API_KEY it is not deployed.
+second=grok-bot; [[ " ${SKIP[*]} " == *" grok-bot "* ]] && second=claude-reviewer
+log "conductor on $(orchestrator_model) (calls the other agents and merges)"
 sid="$(kagent agent session create --agent conductor -o json | jq -r '.session.id')"
 kagent agent invoke --session "$sid" --timeout 10m --task \
-  "Ask gemini and grok-bot separately: 'In one sentence, what is the biggest risk of running AI agents on Kubernetes?'. Then combine their answers and say who said what." \
-  || echo "!! conductor failed — muse may reject tool calls (roadmap check 4); see Troubleshooting orchestration in docs/operations.md"
+  "Ask gemini and $second separately: 'In one sentence, what is the biggest risk of running AI agents on Kubernetes?'. Then combine their answers and say who said what." \
+  || echo "!! conductor failed — on muse it may reject tool calls (roadmap check 4); see Troubleshooting orchestration in docs/operations.md"
 
 log "router (hands the conversation to a specialist)"
 sid="$(kagent agent session create --agent router -o json | jq -r '.session.id')"

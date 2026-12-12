@@ -22,6 +22,9 @@ Members:
                JSON/YAML/CSV/Markdown conversion, short summaries, ja<->en translation.
                Never use it for design, non-trivial code, debugging or security judgments.
 
+Some members may not be deployed (list_agents shows who is). Skip a missing member; if it was a
+reviewer, the remaining reviewers suffice.
+
 Default pipelines (adapt; skip steps that add nothing):
   - Build something:   [gemini if there is long material] -> claude (design, then implement)
                        -> grok-bot, gemini and claude-reviewer (review) -> claude (fix, only if a reviewer reports critical/major findings)

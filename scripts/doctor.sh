@@ -109,19 +109,22 @@ else res 3 PASS "gen_ai.request.model, gen_ai.tool.name, gen_ai.usage.* present"
 fi
 
 log "4  muse (Meta Model API) with tools"
-for a in conductor router; do
+if ! has_key META_MODEL_API_KEY; then res 4 SKIP "META_MODEL_API_KEY empty: conductor and router run on claude"
+else for a in conductor router; do
   # Not model calls alone: muse could drop the tools and answer in text, and every call would still succeed.
   if pos "$(calls "$a")" && ! pos "$(errs "$a")" && ! pos "$(tools "$a")"; then
     res 4 FAIL "$a on muse answered without calling a tool: muse may ignore tools/tool_choice"
   else model_ok 4 "$a" "$a on muse, $(tools "$a") tool calls"
   fi
-done
+done; fi
 
 log "5  Gemini"
 model_ok 5 gemini "gemini"
 
 log "6  Grok over Chat Completions"
-model_ok 6 grok-bot "grok-bot"
+if ! has_key XAI_API_KEY; then res 6 SKIP "XAI_API_KEY empty: grok-bot not deployed"
+else model_ok 6 grok-bot "grok-bot"
+fi
 
 log "7  egress to host Ollama"
 if ! kubectl -n llm get endpointslice ollama-host >/dev/null 2>&1; then res 7 SKIP "scribe not installed: run 09"
@@ -151,7 +154,8 @@ else
   log "10 orchestrator over MCP + reply protocol"
   if ! curl -s -o /dev/null --max-time 5 "$MCP_URL"; then
     res 10 FAIL "$MCP_URL is not reachable: systemctl --user start kagent-mcp-forward"
-  elif out=$(probe); then
+  # Not the probe's default list: it includes grok-bot, which is absent without XAI_API_KEY.
+  elif out=$(probe claude claude-reviewer gemini $(has_key XAI_API_KEY && echo grok-bot)); then
     res 10 PASS "$(jq -r 'map(.agent) | join(", ")' <<<"$out") replied with session_id and the JSON line"
   else
     res 10 FAIL "$(why 'map(select(.ok | not) | "\(.agent): \(.error)") | join("; ")' "$out")"
