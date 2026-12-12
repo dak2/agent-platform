@@ -11,8 +11,10 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
+	"github.com/dak2/agent-platform/internal/eval"
 	"github.com/dak2/agent-platform/internal/factory"
 	"github.com/dak2/agent-platform/internal/harness"
 	"github.com/dak2/agent-platform/internal/kagent"
@@ -124,6 +126,12 @@ func proposeCmd(args []string) (int, error) {
 		return 0, err
 	}
 	defer c.Close()
+	// Not run on an unmerged PR's prompts: eval/run holds this lock exclusively while they are live.
+	unlock, err := lockPrompts(syscall.LOCK_SH)
+	if err != nil {
+		return 0, err
+	}
+	defer unlock()
 	r := newRunner(c)
 	var results []orchestrator.Result
 	for _, cl := range picked {
@@ -255,4 +263,50 @@ func set(csv string) map[string]bool {
 		}
 	}
 	return m
+}
+
+func evalCmd(args []string) (int, error) {
+	fs := flag.NewFlagSet("eval", flag.ContinueOnError)
+	dir := fs.String("tasks", "eval/tasks", "task directory")
+	timeout := fs.Duration("timeout", time.Hour, "whole eval")
+	repeat := fs.Int("n", 1, "runs per task; a task passes on a majority (odd)")
+	check := fs.Bool("check", false, "only check that every prompt changed from <base> to <head> has a task")
+	if err := fs.Parse(args); err != nil {
+		return 0, err
+	}
+	tasks, err := eval.Load(os.DirFS(*dir))
+	if err != nil {
+		return 0, err
+	}
+	if len(tasks) == 0 {
+		return 0, fmt.Errorf("no tasks in %s", *dir)
+	}
+	if *check {
+		if fs.NArg() != 2 {
+			return 0, fmt.Errorf("-check needs <base prompts dir> <head prompts dir>")
+		}
+		u, err := eval.Uncovered(tasks, os.DirFS(fs.Arg(0)), os.DirFS(fs.Arg(1)))
+		if err != nil {
+			return 0, err
+		}
+		if len(u) > 0 {
+			// Not run it: with no task on the agent the score cannot drop, so Gate would auto-merge it unseen.
+			return 0, fmt.Errorf("no eval task covers %s: needs a human merge", strings.Join(u, ", "))
+		}
+		return 0, nil
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, *timeout)
+	defer cancel()
+	c, err := dial(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer c.Close()
+	res, err := eval.Run(ctx, c, tasks, *repeat)
+	if err != nil {
+		return 0, err
+	}
+	return 0, printJSON(map[string]any{"tasks": res})
 }

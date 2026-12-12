@@ -15,6 +15,6 @@ echo "== go test (includes the prompts guard and YAML/JSON parse)"
 go test ./...
 
 echo "== bash -n"
-git ls-files -z '*.sh' bin/kagent-chat | xargs -0 -n1 bash -n
+git ls-files -z '*.sh' bin/kagent-chat eval/run | xargs -0 -n1 bash -n
 
 echo "ok"

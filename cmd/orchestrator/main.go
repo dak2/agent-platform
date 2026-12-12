@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/dak2/agent-platform/internal/ci"
@@ -28,6 +29,8 @@ Harness loop (docs/harness-loop.md):
   orchestrator gate -before b.json -after a.json -lines N < paths   merge mode with anti-gaming rules
   orchestrator watch -before b.json -after a.json    post-merge check; exit 2 means revert
   orchestrator record -kind auto-merge|watch-revert -ref URL < paths
+  orchestrator eval [-n 3] -tasks eval/tasks         eval set on live agents -> {"tasks":{id:bool}}
+  orchestrator eval -check -tasks T <base> <head>    fail if a prompt changed between dirs has no task
 
 Env: KAGENT_MCP_URL (default http://127.0.0.1:8083/mcp), KAGENT_USER (admin@kagent.dev),
 KAGENT_NAMESPACE (kagent), FACTORY_LEDGER (~/.local/state/agent-platform/ledger.jsonl),
@@ -60,6 +63,8 @@ func main() {
 		code, err = watchCmd(os.Args[2:])
 	case "record":
 		code, err = recordCmd(os.Args[2:], os.Stdin)
+	case "eval":
+		code, err = evalCmd(os.Args[2:])
 	default:
 		fmt.Fprintf(os.Stderr, usage, kinds())
 		os.Exit(1)
@@ -96,6 +101,12 @@ func runCmd(args []string) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, *timeout)
 	defer cancel()
 
+	// Not run on an unmerged PR's prompts: eval/run holds this lock exclusively while they are live.
+	unlock, err := lockPrompts(syscall.LOCK_SH)
+	if err != nil {
+		return 0, err
+	}
+	defer unlock()
 	r := newRunner(nil)
 	r.CIWait = *ciWait
 	// Not dial first: a request with no route must reach a human even when kagent is down.

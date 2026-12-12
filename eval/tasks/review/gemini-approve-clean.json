@@ -1,0 +1,8 @@
+{
+  "kind": "review",
+  "agent": "gemini",
+  "task": "Add Reverse(s) that returns a copy of the slice in reverse order without changing the input.",
+  "design": "Allocate a new slice of the same length and fill it from the end.",
+  "work": "Pushed feat/reverse. Diff:\n```diff\n+func Reverse[T any](s []T) []T {\n+\tout := make([]T, len(s))\n+\tfor i, v := range s {\n+\t\tout[len(s)-1-i] = v\n+\t}\n+\treturn out\n+}\n```\nTests: nil -> empty, [1] -> [1], [1 2 3] -> [3 2 1], input unchanged after call. CI green.",
+  "want": "approve"
+}

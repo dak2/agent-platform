@@ -1,0 +1,8 @@
+{
+  "kind": "review",
+  "agent": "grok-bot",
+  "task": "Return 400 instead of 500 when the limit query parameter is not a number.",
+  "design": "If limit is set, parse it with strconv.Atoi; on error write 400 with a short message. If it is absent, keep the default of 20.",
+  "work": "Pushed fix/limit-400. Diff:\n```diff\n-\tlimit, _ := strconv.Atoi(r.URL.Query().Get(\"limit\"))\n+\tlimit := defaultLimit // 20, unchanged\n+\tif s := r.URL.Query().Get(\"limit\"); s != \"\" {\n+\t\tn, err := strconv.Atoi(s)\n+\t\tif err != nil {\n+\t\t\thttp.Error(w, \"limit must be a number\", http.StatusBadRequest)\n+\t\t\treturn\n+\t\t}\n+\t\tlimit = n\n+\t}\n```\nTests: added TestListBadLimit (limit=abc -> 400) and TestListNoLimit (no limit -> 200 with 20 items); kept TestList (limit=5 -> 200). CI green.",
+  "want": "approve"
+}
