@@ -95,7 +95,7 @@ Edit the lists in `internal/factory/merge.go`; that file is itself human-merge.
 ## Usage
 
 ```bash
-go build -o bin/orchestrator ./cmd/orchestrator   # needs Go 1.25+
+CGO_ENABLED=0 go build -o bin/orchestrator ./cmd/orchestrator   # needs Go 1.25+; no gcc needed
 bin/orchestrator run -kind build "add a --json flag to kagent-chat"   # needs GITHUB_TOKEN for the CI step
 git diff --name-only origin/main... | bin/orchestrator merge-mode -before 0.82 -after 0.85
 scripts/check.sh                                   # what CI runs
