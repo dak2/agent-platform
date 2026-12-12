@@ -5,7 +5,7 @@
 #   https://kagent.dev/docs/kagent/latest/agents/agent-harness/
 # Running Sessions keep their old revision; only new Sessions get the new prompt.
 source "$(dirname "$0")/lib.sh"
-need kubectl; need jq; need sha256sum
+need kubectl; need jq
 
 DIR="${1:-$ROOT/prompts}"
 TIMEOUT="${PROMPT_SYNC_TIMEOUT:-300}"
@@ -32,18 +32,10 @@ mapfile -t affected < <(jq -rn --argjson t "$templates" --argjson a "$agents" --
   | select([$names[] | key(.)] | any(. as $x | $k | index($x)))
   | "\(.metadata.name) \(.status.desiredRevision // "")"')
 
+# Not a template annotation or spec touch: kagent 1.0.1 names a revision by the hash of the compiled
+# runtime config, which embeds the prompt text and watches the ConfigMap; metadata never counts.
+#   https://github.com/kagent-dev/kagent/blob/v1.0.1/go/core/internal/translator/revision.go
 apply_prompts "$DIR"
-
-# Not trusting a ConfigMap watch: the docs do not say the controller watches systemPromptFrom
-# ConfigMaps. A changed annotation on the template triggers a reconcile either way.
-for k in "${changed[@]}"; do
-  sum="$(jq -rn --argjson b "$new" --arg k "$k" '$b.data[$k] // ""' | sha256sum | cut -c1-16)"
-  jq -rn --argjson t "$templates" --arg k "$k" \
-    '$t.items[] | select(.spec.systemPromptFrom.name == "agent-prompts" and .spec.systemPromptFrom.key == $k) | .metadata.name' \
-    | while read -r tpl; do
-        kubectl -n "$NS" annotate agenttemplate "$tpl" --overwrite "agent-platform/prompt-sha256=$sum" >/dev/null
-      done
-done
 
 (( ${#affected[@]} )) || { log "no Agent uses the changed prompts"; exit 0; }
 deadline=$((SECONDS + TIMEOUT))

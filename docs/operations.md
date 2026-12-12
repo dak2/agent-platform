@@ -33,7 +33,7 @@ cp .env.example .env && $EDITOR .env   # API keys, Grafana password
 ```
 
 After `08`, `./scripts/doctor.sh --active` also runs roadmap checks 10–12: it invokes agents
-(spends tokens), annotates AgentTemplate `gemini` and needs Go or `bin/orchestrator`.
+(spends tokens), edits then restores `gemini.md` in ConfigMap `agent-prompts` and needs Go or `bin/orchestrator`.
 Reports go to `~/.local/state/agent-platform/doctor-*.md`.
 
 Scripts are idempotent. After a reboot: `docker start agents-control-plane`.

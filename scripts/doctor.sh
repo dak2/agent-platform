@@ -2,7 +2,7 @@
 # Checks the "Unverified on hardware" table in docs/roadmap.md against the running cluster.
 # Run after 00-05 (and 09 for scribe): most checks read the traces and metrics 05 produced.
 #   scripts/doctor.sh            read-only, no tokens spent
-#   scripts/doctor.sh --active   also 10-12: invokes agents (tokens) and adds a template annotation
+#   scripts/doctor.sh --active   also 10-12: invokes agents (tokens) and edits then restores gemini.md
 # Prints a Markdown report and saves it under ~/.local/state/agent-platform/. Exit 1 if any check FAILs.
 source "$(dirname "$0")/lib.sh"
 need kubectl; need jq; need curl
@@ -62,7 +62,7 @@ probe() {
 why() { jq -r "$1" <<<"$2" 2>/dev/null | grep . || tail -n1 "$ERR"; }
 
 ctx="$(kubectl config current-context 2>/dev/null || true)"
-# Not any cluster: --active annotates an AgentTemplate, and results from another cluster would mislead.
+# Not any cluster: --active edits the agent-prompts ConfigMap, and results from another cluster would mislead.
 [[ "$ctx" == "kind-$CLUSTER_NAME" ]] \
   || { echo "kubectl context is '${ctx:-none}', want kind-$CLUSTER_NAME: kubectl config use-context kind-$CLUSTER_NAME" >&2; exit 1; }
 
@@ -161,23 +161,33 @@ else
     res 10 FAIL "$(why 'map(select(.ok | not) | "\(.agent): \(.error)") | join("; ")' "$out")"
   fi
 
-  log "11 template annotation -> new revision"
-  # Not a prompt edit: the open question is whether an annotation alone triggers a rebuild (sync-prompts.sh relies on it).
+  log "11 prompt ConfigMap edit -> new revision"
+  # Not a template annotation: kagent 1.0.1 hashes compiled config only, so metadata never makes a revision.
+  # Same edit as sync-prompts.sh (one trailing newline on gemini.md), then restored to the original text.
   before=$(kubectl -n "$NS" get agent gemini -o jsonpath='{.status.desiredRevision}' 2>/dev/null || true)
-  if [[ -z "$before" ]]; then res 11 SKIP "agent/gemini has no revision yet: run 04"
+  orig=$(kubectl -n "$NS" get configmap agent-prompts -o json 2>/dev/null | jq -c '.data["gemini.md"] // empty' || true)
+  set_gemini() { kubectl -n "$NS" patch configmap agent-prompts --type merge \
+    -p "$(jq -nc --argjson v "$1" '{data: {"gemini.md": $v}}')" >/dev/null; }
   # Not abort under set -e: the report must still be written with the rows so far.
-  elif ! kubectl -n "$NS" annotate agenttemplate gemini --overwrite "agent-platform/doctor=$(date +%s)" >/dev/null; then
-    res 11 FAIL "cannot annotate agenttemplate/gemini"
-  else
-    deadline=$((SECONDS + ${DOCTOR_REVISION_TIMEOUT:-180})); s=""
+  wait_gemini() { # jq condition on .status with $b=before; prints the last status
+    local deadline=$((SECONDS + ${DOCTOR_REVISION_TIMEOUT:-180})) s=""
     until s=$(kubectl -n "$NS" get agent gemini -o json | jq -c '.status')
-      jq -e --arg b "$before" '.desiredRevision != $b and .latestSuccessfulRevision == .desiredRevision' <<<"$s" >/dev/null; do
-      (( SECONDS >= deadline )) && break
+      jq -e --arg b "$before" "$1" <<<"$s" >/dev/null; do
+      (( SECONDS >= deadline )) && { echo "$s"; return 1; }
       sleep 5
     done
-    if jq -e --arg b "$before" '.desiredRevision != $b and .latestSuccessfulRevision == .desiredRevision' <<<"$s" >/dev/null; then
-      res 11 PASS "agent/gemini: $before -> $(jq -r .desiredRevision <<<"$s")"
-    else res 11 FAIL "no new ready revision after annotating the template: touch a spec field in sync-prompts.sh instead"
+    echo "$s"
+  }
+  if [[ -z "$before" ]]; then res 11 SKIP "agent/gemini has no revision yet: run 04"
+  elif [[ -z "$orig" ]]; then res 11 FAIL "ConfigMap agent-prompts has no gemini.md: run 04"
+  elif ! set_gemini "$(jq -c '. + "\n"' <<<"$orig")"; then res 11 FAIL "cannot patch ConfigMap agent-prompts"
+  else
+    ok=0; s=$(wait_gemini '.desiredRevision != $b and .latestSuccessfulRevision == .desiredRevision') && ok=1
+    set_gemini "$orig" || true
+    if (( ! ok )); then res 11 FAIL "no new ready revision after editing gemini.md: $(jq -c '.conditions // .' <<<"$s")"
+    elif ! wait_gemini '.desiredRevision == $b and .latestSuccessfulRevision == $b' >/dev/null; then
+      res 11 FAIL "new revision $(jq -r .desiredRevision <<<"$s") built, but gemini did not return to $before after the restore"
+    else res 11 PASS "agent/gemini: $before -> $(jq -r .desiredRevision <<<"$s") -> back on restore"
     fi
   fi
 
