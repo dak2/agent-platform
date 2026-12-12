@@ -20,11 +20,11 @@ OpenTelemetry and Grafana.
 
 ## Quick start
 
-Requires Ubuntu with Docker. API keys for Anthropic, Google, xAI and Meta.
+Requires Ubuntu with `git` and [Nix](https://nixos.org/download/#nix-install-linux). API keys for Anthropic, Google, xAI and Meta.
 
 ```bash
 cp .env.example .env && $EDITOR .env
-./scripts/00-prereqs.sh
+./scripts/00-prereqs.sh       # Docker (pinned apt), inotify, CLIs from flake.lock
 ./scripts/01-cluster.sh
 ./scripts/02-observability.sh
 ./scripts/03-kagent.sh

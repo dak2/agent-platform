@@ -5,7 +5,7 @@ need kubectl; need jq; need curl
 # Not without linger: the user service would stop at logout.
 log "Forwarding kagent MCP to 127.0.0.1:8083"
 mkdir -p ~/.config/systemd/user
-sed "s#/usr/local/bin/kubectl#$(command -v kubectl)#" \
+sed "s#%h/.local/state/agent-platform/tools#$TOOLS#" \
   "$ROOT/systemd/kagent-mcp-forward.service" > ~/.config/systemd/user/kagent-mcp-forward.service
 sudo loginctl enable-linger "$USER"
 systemctl --user daemon-reload

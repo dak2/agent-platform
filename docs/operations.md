@@ -4,9 +4,20 @@ All steps are **Unverified** on real hardware until the first run on the desktop
 
 ## Setup
 
+By hand on bare Ubuntu: `sudo apt-get install -y git`, then Nix
+([multi-user install](https://nixos.org/download/#nix-install-linux)). Everything else is pinned:
+
+| Layer | Source | Pin |
+|---|---|---|
+| CLIs: kind, kubectl, helm, jq, gh, git, curl, go, elan, shellcheck, kagent 1.0.1, claude | `flake.nix` | `flake.lock` (nixpkgs `nixos-26.11` + kagent release sha256) |
+| Docker Engine, containerd | Docker apt repo | `DOCKER_VERSION`, `CONTAINERD_VERSION` in `lib.sh`, held by `apt-mark` |
+| kind node image | Docker Hub | `KIND_NODE_IMAGE` digest in `lib.sh` |
+| inotify limits | `/etc/sysctl.d/99-kind.conf` | `00` |
+| NVIDIA driver, Ollama | Ubuntu, `09` | Not pinned yet |
+
 ```bash
 cp .env.example .env && $EDITOR .env   # API keys, Grafana password
-./scripts/00-prereqs.sh                # docker, kind, kubectl, helm, jq, kagent CLI 1.0.1, inotify limits
+./scripts/00-prereqs.sh                # Docker, inotify limits, CLIs into ~/.local/state/agent-platform/tools
 ./scripts/01-cluster.sh                # kind cluster (k8s 1.37)
 ./scripts/02-observability.sh          # Tempo, Loki, kube-prometheus-stack, OTel Collector
 ./scripts/03-kagent.sh                 # kagent 1.0.1 + Agent Substrate, wired to OTel
@@ -25,6 +36,11 @@ After `08`, `./scripts/doctor.sh --active` also runs roadmap checks 10–12: it 
 Reports go to `~/.local/state/agent-platform/doctor-*.md`.
 
 Scripts are idempotent. After a reboot: `docker start agents-control-plane`.
+
+Scripts and systemd units put `~/.local/state/agent-platform/tools/bin` first on `PATH` (`lib.sh`), so they
+never run whatever else is installed. For an interactive shell with the same tools: `nix develop`
+(add `experimental-features = nix-command flakes` to `~/.config/nix/nix.conf` first).
+Bump tools with `nix flake update`, commit `flake.lock`, then rerun `00`; scripts warn until you do.
 
 Gotchas:
 

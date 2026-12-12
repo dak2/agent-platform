@@ -1,39 +1,55 @@
 #!/usr/bin/env bash
+# OS parts here (apt, sysctl); every CLI comes from flake.nix, pinned by flake.lock.
+# Not Nix for Docker: the daemon, its group and the kernel settings belong to Ubuntu's systemd.
 source "$(dirname "$0")/lib.sh"
 
-ARCH="$(dpkg --print-architecture)"   # amd64 / arm64
+command -v nix >/dev/null || {
+  echo "Install Nix first: https://nixos.org/download/#nix-install-linux" >&2
+  exit 1
+}
+. /etc/os-release
+[[ "$ID" == ubuntu ]] || { echo "Ubuntu only (found $ID)" >&2; exit 1; }
+# Not left to kind: kubelet 1.37 refuses cgroup v1, and kind reports only a kubeadm timeout.
+# https://kubernetes.io/docs/concepts/architecture/cgroups/#check-cgroup-version
+[[ "$(stat -fc %T /sys/fs/cgroup)" == cgroup2fs ]] || { echo "cgroup v2 required (kubelet 1.37 refuses v1)" >&2; exit 1; }
 
-if ! command -v docker >/dev/null; then
-  log "Installing Docker (official convenience script)"
-  curl -fsSL https://get.docker.com | sh
+# Not get.docker.com: it installs whatever is latest. Pinned apt version from Docker's repo instead.
+# https://docs.docker.com/engine/install/ubuntu/#install-using-the-repository
+DOCKER_PKG="5:${DOCKER_VERSION}-1~ubuntu.${VERSION_ID}~${VERSION_CODENAME}"
+CONTAINERD_PKG="${CONTAINERD_VERSION}~ubuntu.${VERSION_ID}~${VERSION_CODENAME}"
+DOCKER_KEY_FPR=9DC858229FC7DD38854AE2D88D81803C0EBFCD88
+
+pkg_version() { dpkg-query -W -f='${Version}' "$1" 2>/dev/null || true; }
+if [[ "$(pkg_version docker-ce)" != "$DOCKER_PKG" || "$(pkg_version containerd.io)" != "$CONTAINERD_PKG" ]]; then
+  log "Installing Docker Engine $DOCKER_VERSION, containerd $CONTAINERD_VERSION"
+  sudo apt-get update -q
+  sudo apt-get install -y -q ca-certificates curl gnupg
+  key="$(mktemp)"
+  curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o "$key"
+  fpr="$(gpg --show-keys --with-colons "$key" | awk -F: '/^fpr/ {print $10; exit}')"
+  [[ "$fpr" == "$DOCKER_KEY_FPR" ]] || { echo "Docker apt key fingerprint mismatch: $fpr" >&2; exit 1; }
+  sudo install -Dm644 "$key" /etc/apt/keyrings/docker.asc
+  # Not kept: get.docker.com writes docker.list, and apt warns on every run when both name the repo.
+  sudo rm -f /etc/apt/sources.list.d/docker.list
+  sudo tee /etc/apt/sources.list.d/docker.sources >/dev/null <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $VERSION_CODENAME
+Components: stable
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+  sudo apt-get update -q
+  sudo apt-get install -y -q --allow-downgrades --allow-change-held-packages \
+    "docker-ce=$DOCKER_PKG" "docker-ce-cli=$DOCKER_PKG" "containerd.io=$CONTAINERD_PKG"
+  # Not left to unattended-upgrades: a daemon bump under a running cluster must be a reviewed version change.
+  sudo apt-mark hold docker-ce docker-ce-cli containerd.io >/dev/null
+fi
+
+# Not `id -nG "$USER"`: it reads /etc/group, so it passes before the new group reaches this login.
+if ! id -nG | grep -qw docker; then
   sudo usermod -aG docker "$USER"
   echo "Added you to the docker group. Log out, log back in, then rerun."
   exit 0
-fi
-
-if ! command -v kind >/dev/null || ! kind version | grep -Eq 'v0\.(3[2-9]|[4-9][0-9])'; then
-  log "Installing kind v0.32.0+"
-  curl -fsSLo /tmp/kind "https://kind.sigs.k8s.io/dl/v0.32.0/kind-linux-${ARCH}"
-  sudo install -m 0755 /tmp/kind /usr/local/bin/kind
-fi
-
-if ! command -v kubectl >/dev/null; then
-  log "Installing kubectl"
-  KVER="$(curl -fsSL https://dl.k8s.io/release/stable.txt)"
-  curl -fsSLo /tmp/kubectl "https://dl.k8s.io/release/${KVER}/bin/linux/${ARCH}/kubectl"
-  sudo install -m 0755 /tmp/kubectl /usr/local/bin/kubectl
-fi
-
-if ! command -v helm >/dev/null; then
-  log "Installing helm"
-  curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
-fi
-
-command -v jq >/dev/null || sudo apt-get install -y jq
-
-if ! command -v kagent >/dev/null || ! kagent version 2>/dev/null | grep -q "${KAGENT_VERSION#v}"; then
-  log "Installing kagent CLI ${KAGENT_VERSION}"
-  curl -sL https://kagent.dev/install | bash -s -- --version "${KAGENT_VERSION}"
 fi
 
 # Not default inotify limits: many kind pods exhaust them.
@@ -44,4 +60,16 @@ fs.inotify.max_user_instances = 512
 EOF
 sudo sysctl --system >/dev/null
 
+# Not `nix profile install`: an out-link is a GC root tied to this checkout's flake.lock, and lib.sh finds it.
+# https://nix.dev/manual/nix/latest/command-ref/new-cli/nix3-build
+log "Building pinned CLIs from flake.lock into $TOOLS"
+mkdir -p "$(dirname "$TOOLS")"
+nix --extra-experimental-features 'nix-command flakes' build "$ROOT#default" --out-link "$TOOLS"
+cp "$ROOT/flake.lock" "$TOOLS.flake.lock"
+PATH="$TOOLS/bin:$PATH"
+
+docker version --format 'docker {{.Server.Version}}'
+kind version
+kagent version
+helm version --short
 log "OK"

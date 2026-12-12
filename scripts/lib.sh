@@ -11,11 +11,24 @@ if [[ -f "$ROOT/.env" ]]; then
 fi
 
 KAGENT_VERSION="${KAGENT_VERSION:-v1.0.1}"
-KIND_NODE_IMAGE="${KIND_NODE_IMAGE:-kindest/node:v1.37.0}"
+DOCKER_VERSION="${DOCKER_VERSION:-29.10.2}"
+# Not left floating: containerd.io is a separate package, and its restart takes the kind node down with it.
+CONTAINERD_VERSION="${CONTAINERD_VERSION:-2.4.3-1}"
+# Not the tag alone: kind release notes require the digest, a tag can be re-pushed. Default of kind 0.33.0.
+# https://github.com/kubernetes-sigs/kind/releases
+KIND_NODE_IMAGE="${KIND_NODE_IMAGE:-kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5}"
 CLUSTER_NAME="${CLUSTER_NAME:-agents}"
 # Not under the repo: a fresh clone or `git clean` must not touch Session history.
 VOLUMES_DIR="${VOLUMES_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/agent-platform/volumes}"
 OTEL_ENDPOINT="http://otel-collector.telemetry.svc.cluster.local:4317"
+
+# Host CLIs pinned by flake.lock, linked by 00-prereqs.sh.
+# Not left to the caller's PATH: systemd units and fresh shells must run the same versions as `nix develop`.
+TOOLS="${XDG_STATE_HOME:-$HOME/.local/state}/agent-platform/tools"
+if [[ -d "$TOOLS/bin" ]]; then
+  PATH="$TOOLS/bin:$PATH"
+  cmp -s "$ROOT/flake.lock" "$TOOLS.flake.lock" || echo "warning: flake.lock changed; rerun scripts/00-prereqs.sh" >&2
+fi
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 need() { command -v "$1" >/dev/null 2>&1 || { echo "missing: $1" >&2; exit 1; }; }

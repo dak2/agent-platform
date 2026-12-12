@@ -7,6 +7,8 @@ Wants=kagent-mcp-forward.service
 [Service]
 WorkingDirectory=%h/Dev/Sources/agent-platform
 EnvironmentFile=%h/Dev/Sources/agent-platform/.env
+# Not the user manager's PATH: intake runs `gh`, which only the pinned tools (00-prereqs.sh) provide.
+Environment=PATH=%h/.local/state/agent-platform/tools/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=%h/Dev/Sources/agent-platform/bin/intake
 Restart=on-failure
 RestartSec=10

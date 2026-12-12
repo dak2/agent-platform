@@ -1,3 +1,4 @@
 .env
 /bin/orchestrator
 /bin/intake
+/result
