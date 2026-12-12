@@ -1,5 +1,7 @@
 package factory
 
+import "slices"
+
 type Agent string
 
 const (
@@ -54,6 +56,21 @@ func Route(k Kind) Target {
 
 // Not claude: it wrote the change; claude-reviewer is the same model in its own agent and session.
 var Reviewers = []Agent{GrokBot, Gemini, ClaudeReviewer}
+
+// Not one: a lone reviewer is a single opinion, and claude-reviewer alone is the author's model.
+const MinReviewers = 2
+
+// ActiveReviewers keeps the Reviewers that are deployed, in order.
+// An optional agent left out by 04 (no API key) is not deployed; a deployed one that fails still escalates.
+func ActiveReviewers(deployed []Agent) ([]Agent, bool) {
+	var out []Agent
+	for _, a := range Reviewers {
+		if slices.Contains(deployed, a) {
+			out = append(out, a)
+		}
+	}
+	return out, len(out) >= MinReviewers
+}
 
 func StepAgent(s Step) (a Agent, ok bool) {
 	switch s {

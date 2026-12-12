@@ -15,6 +15,7 @@ import (
 
 	"github.com/dak2/agent-platform/internal/ci"
 	"github.com/dak2/agent-platform/internal/factory"
+	"github.com/dak2/agent-platform/internal/kagent"
 	"github.com/dak2/agent-platform/internal/orchestrator"
 )
 
@@ -117,6 +118,11 @@ func runCmd(args []string) (int, error) {
 		}
 		defer c.Close()
 		r.Agents = c
+		if factory.Route(factory.Kind(*kind)).Loop {
+			if r.Reviewers, err = deployedReviewers(ctx, c); err != nil {
+				return 0, err
+			}
+		}
 	}
 	res := r.Run(ctx, factory.Kind(*kind), task)
 	// Not fail the run on a ledger error: the answer matters more than the signal.
@@ -204,6 +210,23 @@ func mergeCmd(args []string, in io.Reader) (int, error) {
 func newRunner(a orchestrator.Invoker) *orchestrator.Runner {
 	return &orchestrator.Runner{Agents: a, CI: &ci.GitHub{Base: env("GITHUB_API_URL", "https://api.github.com"),
 		Token: os.Getenv("GITHUB_TOKEN"), Repo: env("GITHUB_REPOSITORY", "dak2/agent-platform")}}
+}
+
+// Not the fixed list: an optional reviewer left out by 04 (no API key) would escalate every review.
+func deployedReviewers(ctx context.Context, c *kagent.Client) ([]factory.Agent, error) {
+	names, err := c.Agents(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var deployed []factory.Agent
+	for _, n := range names {
+		deployed = append(deployed, factory.Agent(n))
+	}
+	rs, ok := factory.ActiveReviewers(deployed)
+	if !ok {
+		return nil, fmt.Errorf("reviewers deployed: %v, need %d of %v", rs, factory.MinReviewers, factory.Reviewers)
+	}
+	return rs, nil
 }
 
 func printJSON(v any) error {

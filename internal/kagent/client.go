@@ -49,6 +49,65 @@ func (c *Client) Invoke(ctx context.Context, agent, sessionID, message string) (
 	return ParseReply(res)
 }
 
+// Agents lists Agent names in the client's namespace.
+func (c *Client) Agents(ctx context.Context) ([]string, error) {
+	var names []string
+	token := ""
+	for {
+		args := map[string]any{"namespace": c.Namespace}
+		if token != "" {
+			args["page_token"] = token
+		}
+		res, err := c.session.CallTool(ctx, &mcp.CallToolParams{Name: "list_agents", Arguments: args})
+		if err != nil {
+			return nil, fmt.Errorf("list_agents: %w", err)
+		}
+		page, err := parseAgents(res)
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range page.Agents {
+			names = append(names, a.Name)
+		}
+		if page.NextPageToken == "" {
+			return names, nil
+		}
+		token = page.NextPageToken
+	}
+}
+
+type agentPage struct {
+	Agents []struct {
+		Name string `json:"name"`
+	} `json:"agents"`
+	NextPageToken string `json:"next_page_token"`
+}
+
+func parseAgents(res *mcp.CallToolResult) (agentPage, error) {
+	var p agentPage
+	if res.IsError {
+		var texts []string
+		for _, c := range res.Content {
+			if t, ok := c.(*mcp.TextContent); ok {
+				texts = append(texts, t.Text)
+			}
+		}
+		return p, errors.New("list_agents: " + strings.Join(texts, "\n"))
+	}
+	// Not parse text content: kagent 1.0.1 returns the list as structuredContent.
+	if res.StructuredContent == nil {
+		return p, errors.New("list_agents: no structuredContent")
+	}
+	b, err := json.Marshal(res.StructuredContent)
+	if err != nil {
+		return p, err
+	}
+	if err := json.Unmarshal(b, &p); err != nil {
+		return p, fmt.Errorf("list_agents: %w", err)
+	}
+	return p, nil
+}
+
 func ParseReply(res *mcp.CallToolResult) (Reply, error) {
 	var texts []string
 	for _, c := range res.Content {

@@ -332,3 +332,19 @@ func TestOneShotAndHuman(t *testing.T) {
 		t.Errorf("unknown kind: got %s, %d calls", res.Outcome, len(f.calls))
 	}
 }
+
+func TestLoopActiveReviewers(t *testing.T) {
+	f := &fakeAgents{replies: map[string][]string{"claude": {"design", push, pr}, "gemini": {approve}, "claude-reviewer": {approve}}}
+	r := &Runner{Agents: f, CI: &fakeCI{verdicts: []string{"pass"}}, CIPoll: time.Millisecond,
+		Reviewers: []factory.Agent{factory.Gemini, factory.ClaudeReviewer}}
+	res := r.Run(context.Background(), factory.KindBuild, "add a flag")
+	if res.Outcome != OutcomePROpened || strings.Join(f.agents(), " ") != "claude claude gemini claude-reviewer claude" {
+		t.Errorf("got %s, calls %v", res.Outcome, f.agents())
+	}
+
+	f = &fakeAgents{replies: map[string][]string{"claude": {"design", push, pr}}}
+	r = &Runner{Agents: f, CI: &fakeCI{verdicts: []string{"pass"}}, CIPoll: time.Millisecond, Reviewers: []factory.Agent{}}
+	if res := r.Run(context.Background(), factory.KindBuild, "add a flag"); res.Outcome != OutcomeEscalated || !strings.Contains(res.Reason, "reviewers") {
+		t.Errorf("no reviewers: got %s (%s)", res.Outcome, res.Reason)
+	}
+}
