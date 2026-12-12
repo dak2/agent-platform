@@ -26,6 +26,7 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 16 | `down.sh` then `up.sh` (and a reboot then `up.sh`) bring every pod and Agent back Ready with old Sessions listed; `up.sh` on a fresh clone runs the setup without manual steps | Run the failing numbered script by hand and fix its order or wait in `up.sh` |
 | 17 | The egress gateway swaps git's placeholder `Authorization` header for `github-push` on `https://github.com`, so claude clones and pushes `feat/*`; claude without `egressPolicyRefs` (via router) cannot reach GitHub | Check `EgressPoliciesApplied` on Agent claude and `atenet-egress` logs; else give git the token by another route only after review |
 | 18 | The Collector loads the two `agents.model.*_tokens` sums and Prometheus has `agents_model_input_tokens_total` / `agents_model_output_tokens_total` with `gen_ai_request_model`; `scripts/spend.sh` exits 0 after one `05` run and its total is at or above each provider console's usage for that day (grok: xAI may leave reasoning tokens out of `completion_tokens`, which kagent reports as output) | Fix the metric names in `spend.sh`. If tokens are low (e.g. reasoning tokens missing), raise prices in `prices.json` until it overestimates |
+| 19 | After `08`, a new terminal finds `factory`; `factory build` opens the editor, and a Japanese request reaches claude intact and ends in a PR; after editing `prompts/` it warns until `04` reruns | Run `~/.local/bin/factory` by full path; check `~/.profile` adds `~/.local/bin`; read the saved `runs/*.json` |
 
 ## Phases
 

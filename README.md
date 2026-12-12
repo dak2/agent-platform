@@ -35,9 +35,10 @@ cp .env.example .env && $EDITOR .env
 ./scripts/06-open.sh          # Grafana: http://localhost:3000/d/agents-overview
 ```
 
-Talk to an agent from a terminal after `./scripts/08-terminal-access.sh`:
+Give the factory a task, or talk to an agent, after `./scripts/08-terminal-access.sh`:
 
 ```bash
+factory build                 # write the request in $EDITOR; a PR comes back
 kagent-chat                   # router
 echo "question" | kagent-chat conductor
 ```

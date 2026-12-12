@@ -43,7 +43,7 @@ Step by step, in this order:
 ./scripts/doctor.sh                    # roadmap checks from 05's traces and metrics; report to paste back
 ./scripts/06-open.sh                   # open Grafana
 ./scripts/07-remote-access.sh          # Tailscale serve for other devices (optional)
-./scripts/08-terminal-access.sh        # MCP port-forward service, kagent-chat, Claude Code MCP (optional)
+./scripts/08-terminal-access.sh        # MCP port-forward service, kagent-chat, factory, Claude Code MCP (optional)
 ./scripts/10-intake.sh                 # Slack commands to the orchestrator (optional, after 08; see remote-command.md)
 ```
 
@@ -71,14 +71,9 @@ Gotchas:
    only `agent-platform`, Repository permissions **Contents: Read and write** only, 30-day expiry.
    Put it in `.env` as `GITHUB_PUSH_TOKEN`, then rerun `./scripts/04-agents.sh`.
 2. `kubectl -n kagent get agent claude -o jsonpath='{.status.conditions[?(@.type=="EgressPoliciesApplied")]}'` shows `Applied`.
-3. With `08`'s port-forward running:
+3. `factory build "<task>"` (see [Give the factory a task](#give-the-factory-a-task)).
 
-```bash
-CGO_ENABLED=0 go build -o bin/orchestrator ./cmd/orchestrator
-GITHUB_TOKEN=$(gh auth token) bin/orchestrator run -kind build "<task>" | tee /tmp/build.json
-```
-
-Exit 0 with `pr` = done: review and merge the PR by hand. Exit 2 = escalated: `reason` and `trace` say where.
+Exit 0 with `PR:` = done: review and merge the PR by hand. Exit 2 = escalated: `reason` and the saved JSON's `trace` say where.
 Rotate: new PAT in `.env`, rerun `04`; the gateway picks it up within 5 minutes. Revoke: empty it and rerun `04`.
 
 ## Session history
@@ -147,6 +142,24 @@ git pull && ./scripts/apply-skills.sh   # patch every AgentTemplate, wait for ne
 ```
 
 The harness loop runs it too. Only Sessions created afterwards see the new skills.
+
+## Give the factory a task
+
+`08` links `~/.local/bin/factory` to `bin/factory` (Ubuntu puts `~/.local/bin` on `PATH` at login).
+
+```bash
+factory build                         # opens $EDITOR (nano if unset): write the request in any language, save, close
+factory build "AGENTS.md を直して"     # one line
+factory build < task.txt              # from a file
+factory research "..."                # other kinds: design, review, research, critique, write
+factory last                          # summary of the last run
+```
+
+It loads the pinned tools and `.env`, builds the orchestrator (cached), starts the MCP port-forward if it is
+stopped, takes `GITHUB_TOKEN` from `gh auth token` for `build`, and warns when `agents/`, `prompts/`, `skills/` or
+`.env` changed since `04` last ran (rerun `04`). Each run keeps its request and result JSON in
+`~/.local/state/agent-platform/runs/`; the summary prints outcome, PR URL, reason or the answer.
+Exit codes are the orchestrator's: 0 done, 2 escalated or needs a human, 1 error.
 
 ## Talk to agents
 

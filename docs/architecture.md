@@ -224,6 +224,7 @@ agents/orchestration.yaml     conductor, router
 agents/prompts_test.go        guard: every AgentTemplate loads a prompts/ file, no inline prompts
 prompts/<agent>.md            system prompt text, one file per agent (ConfigMap agent-prompts)
 bin/kagent-chat               terminal chat CLI (Bash, to be replaced by Go)
+bin/factory                   `factory <kind>`: one request to the orchestrator (token, build, checks, results)
 cmd/orchestrator/             Go orchestrator CLI
 cmd/intake/                   Slack Socket Mode front end for the orchestrator
 internal/                     Go: factory (pure rules), orchestrator (loop driver), kagent (MCP client)

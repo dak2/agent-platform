@@ -12,8 +12,10 @@ systemctl --user daemon-reload
 systemctl --user enable --now kagent-mcp-forward.service
 sleep 2
 
-log "Installing kagent-chat to ~/.local/bin"
+log "Installing kagent-chat and factory to ~/.local/bin"
 install -Dm755 "$ROOT/bin/kagent-chat" ~/.local/bin/kagent-chat
+# Not a copy: a link follows `git pull`, and factory finds the repo through it.
+ln -sfn "$ROOT/bin/factory" ~/.local/bin/factory
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc ;; esac
 
 log "Checking connectivity (one question to router)"
@@ -30,5 +32,6 @@ cat <<'EOF'
 Usage:
   kagent-chat              # talk to router
   kagent-chat conductor    # talk to conductor
+  factory build            # give the factory a request (opens $EDITOR)
 More: docs/operations.md (Talk to agents).
 EOF
