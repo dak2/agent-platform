@@ -194,6 +194,20 @@ if (( ${#bad[@]} )); then res 13 FAIL "not Bound: ${bad[*]} (kubectl describe pv
 else res 13 TODO "PVs Bound. Still by hand: note a Session id, kind delete cluster, run 01-04, then kagent agent session list"
 fi
 
+log "14 shared skills image loaded by every Agent"
+pin=$(awk '$1 == "oci:" { print $2; exit }' "$ROOT/skills/kagent.yaml")
+none='{"items":[]}'
+tpls=$(kubectl -n "$NS" get agenttemplates -o json 2>/dev/null || echo "$none")
+agents=$(kubectl -n "$NS" get agents -o json 2>/dev/null || echo "$none")
+miss=$(jq -r --arg p "$pin" '.items[] | select([.spec.plugins[]?.source.oci] | index($p) | not) | .metadata.name' <<<"$tpls" | xargs)
+# Not a Ready check alone: an Agent can stay Ready on an older revision while the new one fails to pull.
+stale=$(jq -r '.items[] | select(.status.desiredRevision == null or .status.latestSuccessfulRevision != .status.desiredRevision) | .metadata.name' <<<"$agents" | xargs)
+if [[ $(jq '.items | length' <<<"$tpls") == 0 ]]; then res 14 FAIL "no AgentTemplates in $NS (cluster down or 04 not run)"
+elif [[ -n "$miss" ]]; then res 14 FAIL "no $pin on: $miss (scripts/apply-skills.sh)"
+elif [[ -n "$stale" ]]; then res 14 FAIL "no ready revision with skills: $stale (kubectl -n $NS get agent <name> -o jsonpath='{.status.conditions}'; GHCR pull or 'failed to load skills')"
+else res 14 PASS "every AgentTemplate pins $pin and every Agent is ready on it"
+fi
+
 mkdir -p "$STATE"
 {
   echo "# doctor $(date -Is)"
