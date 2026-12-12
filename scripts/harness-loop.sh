@@ -73,11 +73,14 @@ JUDGE_ID="$(git -C "$WORK/main" rev-parse HEAD:eval)"
 mkdir -p "$WORK/cache"
 run_eval "$WORK/main" "$WORK/main.json" "$(git -C "$WORK/main" rev-parse HEAD)"
 
+# Not the head alone: claude can push to its branch after review; the orchestrator's last Reviewed-SHA trailer names what was reviewed.
 prs="$(gh api "repos/$REPO/pulls?state=open&per_page=100" \
-  --jq ".[] | select(.user.login == \"$FACTORY_BOT\") | \"\(.number) \(.head.sha) \(.html_url)\"")"
-while read -r num sha url; do
+  --jq ".[] | select(.user.login == \"$FACTORY_BOT\")
+    | \"\(.number) \(.head.sha) \((.body // \"\") | [scan(\"(?m)^Reviewed-SHA: ([0-9a-f]{40})$\")] | last // [\"-\"] | .[0]) \(.html_url)\"")"
+while read -r num sha reviewed url; do
   [[ -n "${num:-}" ]] || continue
   log "PR #$num"
+  [[ "$reviewed" == "$sha" ]] || { log "PR #$num: head $sha is not the reviewed $reviewed; human merge"; continue; }
   git -C "$ROOT" fetch -q origin "pull/$num/head"
   checkout "$sha" "$WORK/pr"
   base="$(git -C "$ROOT" merge-base origin/main "$sha")"

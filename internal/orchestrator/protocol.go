@@ -20,7 +20,8 @@ type reviewReport struct {
 }
 
 type prReport struct {
-	PR string `json:"pr"`
+	Title string `json:"title"`
+	Body  string `json:"body"`
 }
 
 // Not parse free text: the loop's control must not depend on how a model phrases things.
@@ -70,12 +71,32 @@ func reviewEvent(text string) (factory.Event, []string) {
 	return factory.EvFailed, nil
 }
 
-func prEvent(text string) (factory.Event, string) {
-	var r prReport
-	if !lastJSONLine(text, &r) || r.PR == "" {
-		return factory.EvFailed, ""
+const maxTitle = 256
+
+// Not a free-form line: scripts/harness-loop.sh merges a PR only when its last trailer is the head SHA.
+const ReviewedSHATrailer = "Reviewed-SHA: "
+
+// Not keep claude's own trailer lines: a forged one would name a SHA nobody reviewed.
+func withReviewedSHA(body, sha string) string {
+	var keep []string
+	for _, l := range strings.Split(body, "\n") {
+		if !strings.HasPrefix(strings.TrimSpace(l), strings.TrimSpace(ReviewedSHATrailer)) {
+			keep = append(keep, l)
+		}
 	}
-	return factory.EvDone, r.PR
+	return strings.TrimRight(strings.Join(keep, "\n"), "\n") + "\n\n" + ReviewedSHATrailer + sha + "\n"
+}
+
+func prEvent(text string) (factory.Event, prReport) {
+	var r prReport
+	if !lastJSONLine(text, &r) {
+		return factory.EvFailed, prReport{}
+	}
+	r.Title = strings.TrimSpace(r.Title)
+	if r.Title == "" || len(r.Title) > maxTitle || strings.Contains(r.Title, "\n") || strings.TrimSpace(r.Body) == "" {
+		return factory.EvFailed, prReport{}
+	}
+	return factory.EvDone, r
 }
 
 const pushFooter = `Commit, then push the branch to origin. Do not open a pull request. Do not change .github/: CI results for such branches are not trusted.
@@ -86,8 +107,9 @@ func designPrompt(task string) string {
 	return fmt.Sprintf("Write a short design for this task: goal, files to change, tests to add, risks.\n\nTask:\n%s", task)
 }
 
-func implementPrompt(task, design string) string {
-	return fmt.Sprintf(`Implement this task with tests on a new feat/<slug> branch in your workspace.
+func implementPrompt(repo, base, task, design string) string {
+	return fmt.Sprintf(`Implement this task with tests on a new feat/<slug> branch.
+Work in /data/workspace/%[1]s: clone https://github.com/%[1]s.git there if missing, then fetch origin and branch from origin/%[2]s.
 
 Task:
 %s
@@ -95,7 +117,7 @@ Task:
 Design:
 %s
 
-%s`, task, design, pushFooter)
+%[5]s`, repo, base, task, design, pushFooter)
 }
 
 func fixPrompt(findings []string) string {
@@ -128,8 +150,11 @@ End your reply with exactly one JSON line: {"verdict":"approve"|"reject","findin
 }
 
 func openPRPrompt(branch, base string) string {
-	return fmt.Sprintf(`Open a pull request from %s against %s. Do not push new commits and do not merge it.
-End your reply with exactly one JSON line: {"pr":"<pull request URL>"}`, branch, base)
+	// Not claude opening it: its GitHub token can only push, so it cannot open or merge PRs.
+	return fmt.Sprintf(`Write the pull request for %s against %s. Do not push new commits; the orchestrator opens the PR.
+Title: one line, under 72 characters, says what the change does.
+Body in English Markdown with these sections: ## Why, ## What, ## Checked, ## Out of scope. Be brief.
+End your reply with exactly one JSON line: {"title":"<title>","body":"<body, newlines as \\n>"}`, branch, base)
 }
 
 func ciFinding(name, excerpt string) string {

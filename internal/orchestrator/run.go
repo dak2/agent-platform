@@ -47,6 +47,8 @@ type CI interface {
 	Changed(ctx context.Context, base, sha string) ([]string, error)
 	Checks(ctx context.Context, sha string) ([]factory.Check, error)
 	Log(ctx context.Context, id int64) (string, error)
+	OpenPR(ctx context.Context, head, base, title, body string) (ci.PR, error)
+	ClosePR(ctx context.Context, number int) error
 }
 
 type Runner struct {
@@ -58,6 +60,8 @@ type Runner struct {
 	CIPoll time.Duration
 	// Reviewers for the review step; nil means factory.Reviewers. Set from factory.ActiveReviewers.
 	Reviewers []factory.Agent
+	// Repo is owner/name; claude clones it for build tasks.
+	Repo string
 }
 
 const (
@@ -134,7 +138,7 @@ func (s *run) step(ctx context.Context, st factory.Step) factory.Event {
 	case factory.StepDesign:
 		msg = designPrompt(s.task)
 	case factory.StepImplement:
-		msg = implementPrompt(s.task, s.design)
+		msg = implementPrompt(s.r.Repo, s.r.base(), s.task, s.design)
 	case factory.StepFix:
 		msg = fixPrompt(s.findings)
 	case factory.StepOpenPR:
@@ -153,11 +157,42 @@ func (s *run) step(ctx context.Context, st factory.Step) factory.Event {
 			e, s.push = pushEvent(text, s.r.base())
 			s.work = text
 		case factory.StepOpenPR:
-			e, s.pr = prEvent(text)
+			var r prReport
+			if e, r = prEvent(text); e == factory.EvDone {
+				if s.pr, err = s.openPR(ctx, r); err != nil {
+					e = factory.EvFailed
+				}
+			}
 		}
 	}
 	s.note(st, a, e, err, notes)
 	return e
+}
+
+func (s *run) openPR(ctx context.Context, r prReport) (string, error) {
+	if s.r.CI == nil {
+		return "", errors.New("no CI configured")
+	}
+	// Not open on a moved branch: commits after the CI-checked SHA were neither tested nor reviewed.
+	head, err := s.r.CI.Head(ctx, s.push.Branch)
+	if err != nil {
+		return "", err
+	}
+	if head != s.push.SHA {
+		return "", fmt.Errorf("branch %s moved to %s after review of %s", s.push.Branch, head, s.push.SHA)
+	}
+	pr, err := s.r.CI.OpenPR(ctx, s.push.Branch, s.r.base(), r.Title, withReviewedSHA(r.Body, s.push.SHA))
+	if err != nil {
+		return "", err
+	}
+	// Not trust the check above alone: claude can push between it and the POST.
+	if pr.SHA != s.push.SHA {
+		if cerr := s.r.CI.ClosePR(ctx, pr.Number); cerr != nil {
+			return "", fmt.Errorf("%s opened at %s, not reviewed %s, and close failed: %w", pr.URL, pr.SHA, s.push.SHA, cerr)
+		}
+		return "", fmt.Errorf("%s opened at %s, not reviewed %s; closed it", pr.URL, pr.SHA, s.push.SHA)
+	}
+	return pr.URL, nil
 }
 
 func (s *run) ci(ctx context.Context) factory.Event {

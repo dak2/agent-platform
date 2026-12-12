@@ -24,6 +24,9 @@ spec:
   # Not kagent-native: claude runs the tests in its sandbox, which needs Go.
   harnessRef:
     name: kagent-go
+  # Not on the template: router shares it as a subAgent, and only the root claude Agent may push (P5).
+  egressPolicyRefs:
+    - name: github-push
 ---
 # Not the claude agent: a reviewer that shares the author's session would grade its own work.
 apiVersion: api.kagent.dev/v1alpha3

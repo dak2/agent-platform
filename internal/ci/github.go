@@ -1,6 +1,7 @@
 package ci
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -117,6 +118,49 @@ func Excerpt(log string, maxLines, maxBytes int) string {
 	return s
 }
 
+// PR is an opened pull request; SHA is its head when GitHub created it.
+type PR struct {
+	URL    string
+	Number int
+	SHA    string
+}
+
+// OpenPR opens a pull request from head to base.
+func (g *GitHub) OpenPR(ctx context.Context, head, base, title, body string) (PR, error) {
+	in, err := json.Marshal(map[string]any{"head": head, "base": base, "title": title, "body": body})
+	if err != nil {
+		return PR{}, err
+	}
+	resp, err := g.send(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/pulls", g.Repo), in, http.StatusCreated)
+	if err != nil {
+		return PR{}, err
+	}
+	defer resp.Body.Close()
+	var pr struct {
+		URL    string `json:"html_url"`
+		Number int    `json:"number"`
+		Head   struct {
+			SHA string `json:"sha"`
+		} `json:"head"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&pr); err != nil {
+		return PR{}, err
+	}
+	if pr.URL == "" || pr.Number == 0 || pr.Head.SHA == "" {
+		return PR{}, fmt.Errorf("POST pulls: incomplete response")
+	}
+	return PR{URL: pr.URL, Number: pr.Number, SHA: pr.Head.SHA}, nil
+}
+
+// ClosePR closes a pull request without merging it.
+func (g *GitHub) ClosePR(ctx context.Context, number int) error {
+	resp, err := g.send(ctx, http.MethodPatch, fmt.Sprintf("/repos/%s/pulls/%d", g.Repo, number), []byte(`{"state":"closed"}`), http.StatusOK)
+	if err != nil {
+		return err
+	}
+	return resp.Body.Close()
+}
+
 func (g *GitHub) get(ctx context.Context, path string, v any) error {
 	resp, err := g.do(ctx, path)
 	if err != nil {
@@ -127,9 +171,20 @@ func (g *GitHub) get(ctx context.Context, path string, v any) error {
 }
 
 func (g *GitHub) do(ctx context.Context, path string) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(g.Base, "/")+path, nil)
+	return g.send(ctx, http.MethodGet, path, nil, http.StatusOK)
+}
+
+func (g *GitHub) send(ctx context.Context, method, path string, body []byte, want int) (*http.Response, error) {
+	var rd io.Reader
+	if body != nil {
+		rd = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimSuffix(g.Base, "/")+path, rd)
 	if err != nil {
 		return nil, err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
@@ -144,9 +199,11 @@ func (g *GitHub) do(ctx context.Context, path string) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode != want {
+		// Not drop the reason: a 422 names the cause, e.g. a PR already exists for the branch.
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
 		resp.Body.Close()
-		return nil, fmt.Errorf("GET %s: %s", path, resp.Status)
+		return nil, fmt.Errorf("%s %s: %s %s", method, path, resp.Status, strings.TrimSpace(string(msg)))
 	}
 	return resp, nil
 }

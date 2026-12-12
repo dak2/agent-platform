@@ -65,6 +65,22 @@ Gotchas:
 - A Session freezes its config at creation. After changing a ModelConfig, telemetry or AgentTemplate,
   start a new Session (`kagent-chat <agent> --new`).
 
+## First build run (roadmap check 17)
+
+1. Create a fine-grained PAT at https://github.com/settings/personal-access-tokens/new: owner `dak2`,
+   only `agent-platform`, Repository permissions **Contents: Read and write** only, 30-day expiry.
+   Put it in `.env` as `GITHUB_PUSH_TOKEN`, then rerun `./scripts/04-agents.sh`.
+2. `kubectl -n kagent get agent claude -o jsonpath='{.status.conditions[?(@.type=="EgressPoliciesApplied")]}'` shows `Applied`.
+3. With `08`'s port-forward running:
+
+```bash
+CGO_ENABLED=0 go build -o bin/orchestrator ./cmd/orchestrator
+GITHUB_TOKEN=$(gh auth token) bin/orchestrator run -kind build "<task>" | tee /tmp/build.json
+```
+
+Exit 0 with `pr` = done: review and merge the PR by hand. Exit 2 = escalated: `reason` and `trace` say where.
+Rotate: new PAT in `.env`, rerun `04`; the gateway picks it up within 5 minutes. Revoke: empty it and rerun `04`.
+
 ## Session history
 
 History lives in `~/.local/share/agent-platform/volumes` and survives `kind delete cluster`.

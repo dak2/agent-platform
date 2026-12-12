@@ -24,6 +24,7 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 14 | Workers pull `ghcr.io/dak2/agent-platform/skills` (new GHCR packages may start private) and every Agent starts with the 24 principle skills (`doctor.sh` 14); `kubectl patch` on templates gives new revisions | Make the package public or add an image pull secret; if an agent fails, check its logs for `failed to load skills` |
 | 15 | `00` on bare Ubuntu: Docker `29.10.2` + containerd `2.4.3-1` install from the apt repo, the flake builds (claude-code is unfree, so it downloads instead of coming from the binary cache), and `01`–`05` work with helm 4.3 (`02` forces client-side apply) and kind 0.33 (its default node image digest is `KIND_NODE_IMAGE`); `doctor.sh` 15 checks the pins are in use | helm: drop `--server-side=false` in `02` only after a chart bump is tested; kind: pin 0.32 by release sha256 in `flake.nix` |
 | 16 | `down.sh` then `up.sh` (and a reboot then `up.sh`) bring every pod and Agent back Ready with old Sessions listed; `up.sh` on a fresh clone runs the setup without manual steps | Run the failing numbered script by hand and fix its order or wait in `up.sh` |
+| 17 | The egress gateway swaps git's placeholder `Authorization` header for `github-push` on `https://github.com`, so claude clones and pushes `feat/*`; claude without `egressPolicyRefs` (via router) cannot reach GitHub | Check `EgressPoliciesApplied` on Agent claude and `atenet-egress` logs; else give git the token by another route only after review |
 
 ## Phases
 
@@ -33,7 +34,7 @@ Checked against kagent 1.0.1 docs on 2026-12-06; these need a real run.
 | 1 | `kagent-chat` in Go (sessions, streaming) | Same commands as the Bash version, streaming output | Planned |
 | 2 | `scribe` on host Ollama (in repo, `09-local-llm.sh`) | scribe answers via conductor; GPU panel shows load; checks 7–9 pass | Unverified |
 | 3 | Home Repo: AGENTS.md in prompts, read-only GitHub egress | gemini clones this repo and summarizes it | Proposed |
-| 4 | claude gets GitHub write + GitHub MCP; `main` ruleset requiring check `test` | design → push → CI → review → fix → PR, human merges | Proposed (CI step and ruleset-as-code built) |
+| 4 | claude gets git push via an egress-injected token; the orchestrator opens the PR; `main` ruleset requiring check `test` | design → push → CI → review → fix → PR, human merges | In progress: built; first run is check 17 |
 | 5 | Self-improvement: inner loop with tests and send-back, outer loop automated as the Harness Optimization Loop ([harness-loop.md](harness-loop.md)) | A harness PR improves eval score and auto-merges within policy | In progress: loop, gate, watch, script and `eval/run` built; needs Phase 4 |
 | 6 | Go orchestrator owns loop, merge and routing ([orchestrator.md](orchestrator.md)) | P1–P6 hold in Go property tests; one `build` run on the desktop opens a PR | In progress: built and unit-tested; needs Phase 0 and 4 to run |
 | 7 | Lean spec of P5, P6 (P1, P2, P4, P7 done); generate CODEOWNERS, rulesets, egress from it | `lake build` proves them; Go replays vectors; config diff check green | Proposed |

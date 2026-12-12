@@ -64,10 +64,12 @@ func TestReviewEvent(t *testing.T) {
 }
 
 func TestPREvent(t *testing.T) {
-	if e, pr := prEvent(`{"pr":"https://github.com/o/r/pull/1"}`); e != factory.EvDone || pr == "" {
-		t.Errorf("got %v %q", e, pr)
+	if e, r := prEvent("done\n" + `{"title":" Add x ","body":"## Why\nb"}`); e != factory.EvDone || r.Title != "Add x" || r.Body != "## Why\nb" {
+		t.Errorf("got %v %+v", e, r)
 	}
-	for _, s := range []string{`{"pr":""}`, "opened it", `{}`} {
+	long := strings.Repeat("x", maxTitle+1)
+	for _, s := range []string{`{"pr":"https://github.com/o/r/pull/1"}`, `{"title":"t"}`, `{"title":"a\nb","body":"b"}`,
+		`{"title":"` + long + `","body":"b"}`, "opened it", `{}`} {
 		if e, _ := prEvent(s); e != factory.EvFailed {
 			t.Errorf("%q: got %v", s, e)
 		}

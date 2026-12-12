@@ -1,0 +1,18 @@
+# claude's only GitHub access: git over HTTPS to github.com, as the fine-grained token in Secret github-push.
+# Not in the sandbox: the gateway swaps the placeholder header that git sends (Harness kagent-go env) for the token.
+# Not api.github.com: the orchestrator opens PRs with the host token, so claude cannot open or merge them.
+#   https://github.com/kagent-dev/kagent/blob/v1.0.1/docs/architecture/egress-policies.md#call-an-api-with-a-credential
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: github-push
+  namespace: kagent
+spec:
+  destinations:
+    - origin: https://github.com
+      authentication:
+        header: Authorization
+        prefix: "Basic "
+        secretKeyRef:
+          name: github-push
+          key: basic

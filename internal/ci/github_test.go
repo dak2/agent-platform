@@ -2,6 +2,7 @@ package ci
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -65,5 +66,37 @@ func TestExcerpt(t *testing.T) {
 	}
 	if got := Excerpt(log, 10, 3); got != "c\nd" {
 		t.Errorf("bytes: %q", got)
+	}
+}
+
+func TestOpenPR(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /repos/o/r/pulls", func(w http.ResponseWriter, r *http.Request) {
+		var in map[string]string
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in["head"] != "feat/x" || in["base"] != "main" || in["title"] != "T" || in["body"] != "B" {
+			http.Error(w, `{"message":"Validation Failed"}`, http.StatusUnprocessableEntity)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+		fmt.Fprint(w, `{"html_url":"https://github.com/o/r/pull/9","number":9,"head":{"sha":"abc"}}`)
+	})
+	closed := false
+	mux.HandleFunc("PATCH /repos/o/r/pulls/9", func(w http.ResponseWriter, r *http.Request) {
+		var in map[string]string
+		closed = json.NewDecoder(r.Body).Decode(&in) == nil && in["state"] == "closed"
+		fmt.Fprint(w, `{}`)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	g := &GitHub{Base: srv.URL, Token: "tok", Repo: "o/r"}
+	if pr, err := g.OpenPR(context.Background(), "feat/x", "main", "T", "B"); err != nil || pr != (PR{URL: "https://github.com/o/r/pull/9", Number: 9, SHA: "abc"}) {
+		t.Errorf("OpenPR: %+v %v", pr, err)
+	}
+	if err := g.ClosePR(context.Background(), 9); err != nil || !closed {
+		t.Errorf("ClosePR: %v closed=%v", err, closed)
+	}
+	_, err := g.OpenPR(context.Background(), "feat/y", "main", "T", "B")
+	if err == nil || !strings.Contains(err.Error(), "Validation Failed") {
+		t.Errorf("422: %v", err)
 	}
 }
