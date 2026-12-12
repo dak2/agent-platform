@@ -9,7 +9,7 @@ Infra config for a multi-agent platform on one Ubuntu desktop: kind + kagent 1.0
 on muse (coordinate only),
 monitored with OTel + Grafana.
 A Go orchestrator (`cmd/orchestrator`) owns loop, routing and merge decisions.
-Nothing has run on real hardware yet.
+Phase 0 passed on the desktop on 2026-12-12; see docs/roadmap.md for checks still open.
 
 ## Read next
 
