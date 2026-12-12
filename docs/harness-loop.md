@@ -23,6 +23,7 @@ Eval results are cached per (eval set, SHA), so a pass with no new commits runs 
 
 | Stage | Command | What |
 |---|---|---|
+| Budget | `scripts/spend.sh` | Before propose, main's eval and each PR: estimated 24h spend from Prometheus token counters × `observability/prices.json`. At `FACTORY_DAILY_USD_CAP` the pass stops; unknown spend (no Prometheus or Collector, unpriced model, a model's calls without token counts) fails the pass. One step can overshoot the cap |
 | Capture (loop) | `orchestrator run` | Appends test failures, review findings and escalations to the ledger |
 | Capture (human) | `orchestrator harvest` | From PRs by `FACTORY_BOT`: reviews, comments and commits by `FACTORY_HUMANS`, closed-unmerged PRs; merged `Revert "..."` PRs by anyone |
 | Cluster | `orchestrator propose -dry-run` | Groups similar signals by word overlap; keeps clusters seen in ≥2 tasks/PRs with weight ≥3 |
@@ -37,6 +38,8 @@ Setup on the desktop (after Phase 0 and 4):
 
 ```bash
 # .env: FACTORY_BOT=<claude GitHub login>, FACTORY_HUMANS=dak2; gh logged in as FACTORY_BOT
+# .env: FACTORY_DAILY_USD_CAP=<USD per 24h>; check `scripts/spend.sh` exits 0 first.
+# Also set provider limits, the only hard stop: Anthropic Console > Settings > Limits, and a Google Cloud budget alert.
 # Not an admin login: admins bypass the ruleset, so protected PRs would merge on the Go gate alone.
 cp systemd/harness-loop.{service,timer} ~/.config/systemd/user/
 systemctl --user enable --now harness-loop.timer

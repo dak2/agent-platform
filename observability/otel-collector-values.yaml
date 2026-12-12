@@ -1,6 +1,6 @@
 # Based on the kagent 1.0.1 OTel stack guide (chart 0.172.0):
 #   https://kagent.dev/docs/kagent/latest/observability/otel-stack/
-# Not verbatim: three "Added" blocks below. If the Collector fails to start, remove those first.
+# Not verbatim: six "Added" blocks below. If the Collector fails to start, remove those first.
 fullnameOverride: otel-collector
 mode: deployment
 image:
@@ -104,6 +104,32 @@ config:
           include_resource_attributes:
             - key: service.name
 
+        # Added. Not a runtime metric: the kagent ADK harness (adk-go v2.6.0) puts usage only on generate_content
+        #   and compact_events spans. scripts/spend.sh prices it for the harness loop's daily cap.
+        # Not generate_content alone: compaction spends tokens too; its spans have no model, so spend.sh fails closed.
+        #   https://github.com/google/adk-go/blob/v2.6.0/internal/telemetry/compaction.go
+        - name: agents.model.input_tokens
+          description: Input tokens of model calls, from generate_content and compact_events spans.
+          conditions:
+            - IsMatch(span.name, "^(generate_content|compact_events) ") and span.attributes["gen_ai.usage.input_tokens"] != nil
+          sum:
+            value: Int(span.attributes["gen_ai.usage.input_tokens"])
+            monotonic: true
+          attributes:
+            - key: gen_ai.request.model
+              optional: true
+        # Added. Same spans as input_tokens.
+        - name: agents.model.output_tokens
+          description: Output tokens of model calls, from generate_content and compact_events spans.
+          conditions:
+            - IsMatch(span.name, "^(generate_content|compact_events) ") and span.attributes["gen_ai.usage.output_tokens"] != nil
+          sum:
+            value: Int(span.attributes["gen_ai.usage.output_tokens"])
+            monotonic: true
+          attributes:
+            - key: gen_ai.request.model
+              optional: true
+
   exporters:
     otlp_grpc/tempo:
       endpoint: tempo.telemetry.svc.cluster.local:4317
@@ -113,6 +139,9 @@ config:
       endpoint: http://loki.telemetry.svc.cluster.local:3100/otlp
     prometheus:
       endpoint: 0.0.0.0:8889
+      # Added. Not the 5m default: an idle series drops out, so increase() over 24h misses the first scrape of its next burst.
+      #   https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/exporter/prometheusexporter
+      metric_expiration: 25h
       resource_to_telemetry_conversion:
         enabled: true
 
