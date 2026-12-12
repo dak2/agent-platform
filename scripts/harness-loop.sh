@@ -16,6 +16,19 @@ exec 9>"$WORK/lock"
 # Not wait: a second pass would eval and merge the same PRs twice.
 flock -n 9 || { echo "harness loop already running"; exit 0; }
 
+# Not run past the daily cap: every pass spends on propose and eval, and an hourly timer would repeat it.
+# Not on unknown spend either: spend.sh exits 1 then, and so does the pass (fail closed).
+over_budget() {
+  local rc=0
+  "$ROOT/scripts/spend.sh" >"$WORK/spend.json" || rc=$?
+  case $rc in
+    0) return 1 ;;
+    2) log "daily spend cap reached: $(jq -r '"$\(.spend_usd) of $\(.cap_usd)"' "$WORK/spend.json"); skipping model calls"; return 0 ;;
+    *) echo "!! spend unknown; stopping the pass" >&2; exit 1 ;;
+  esac
+}
+over_budget && exit 0
+
 checkout() { # ref dir
   rm -rf "$2"; git -C "$ROOT" worktree prune
   git -C "$ROOT" worktree add -q --detach "$2" "$1"
@@ -37,6 +50,7 @@ sync_main
 log "harvest human interventions"
 "$ORCH" harvest -repo "$REPO"
 
+over_budget && exit 0
 log "propose fixes for recurring failures"
 "$ORCH" propose || echo "!! propose failed; continuing with open PRs"
 
@@ -71,6 +85,7 @@ export EVAL_MAIN="$WORK/main" EVAL_ORCHESTRATOR="$ORCH"
 # Not the SHA alone: a new eval set on main must re-judge every PR.
 JUDGE_ID="$(git -C "$WORK/main" rev-parse HEAD:eval)"
 mkdir -p "$WORK/cache"
+over_budget && exit 0
 run_eval "$WORK/main" "$WORK/main.json" "$(git -C "$WORK/main" rev-parse HEAD)"
 
 # Not the head alone: claude can push to its branch after review; the orchestrator's last Reviewed-SHA trailer names what was reviewed.
@@ -79,6 +94,8 @@ prs="$(gh api "repos/$REPO/pulls?state=open&per_page=100" \
     | \"\(.number) \(.head.sha) \((.body // \"\") | [scan(\"(?m)^Reviewed-SHA: ([0-9a-f]{40})$\")] | last // [\"-\"] | .[0]) \(.html_url)\"")"
 while read -r num sha reviewed url; do
   [[ -n "${num:-}" ]] || continue
+  # Not mid-PR: a merge's watch and revert below must finish once started.
+  over_budget && break
   log "PR #$num"
   [[ "$reviewed" == "$sha" ]] || { log "PR #$num: head $sha is not the reviewed $reviewed; human merge"; continue; }
   git -C "$ROOT" fetch -q origin "pull/$num/head"
