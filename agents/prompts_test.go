@@ -56,6 +56,10 @@ func TestPromptsLoadFromFiles(t *testing.T) {
 		t.Fatal("no AgentTemplates found")
 	}
 	for _, h := range have {
+		// Not an AgentTemplate: codex runs on the host (internal/codex), which reads prompts/codex.md from its clone.
+		if h == "codex.md" {
+			continue
+		}
 		if !slices.Contains(used, h) {
 			t.Errorf("prompts/%s is not used by any AgentTemplate", h)
 		}

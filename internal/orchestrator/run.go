@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dak2/agent-platform/internal/ci"
+	"github.com/dak2/agent-platform/internal/codex"
 	"github.com/dak2/agent-platform/internal/factory"
 	"github.com/dak2/agent-platform/internal/kagent"
 )
@@ -45,6 +46,7 @@ const (
 type CI interface {
 	Head(ctx context.Context, branch string) (string, error)
 	Changed(ctx context.Context, base, sha string) ([]string, error)
+	Diff(ctx context.Context, base, sha string) (string, error)
 	Checks(ctx context.Context, sha string) ([]factory.Check, error)
 	Log(ctx context.Context, id int64) (string, error)
 	OpenPR(ctx context.Context, head, base, title, body string) (ci.PR, error)
@@ -60,14 +62,13 @@ type Runner struct {
 	CIPoll time.Duration
 	// Reviewers for the review step; nil means factory.Reviewers. Set from factory.ActiveReviewers.
 	Reviewers []factory.Agent
-	// Repo is owner/name; claude clones it for build tasks.
-	Repo string
 }
 
 const (
 	ciAgent     = "github-actions"
 	logLines    = 80
 	logBytes    = 6000
+	diffBytes   = 60000
 	defaultWait = 30 * time.Minute
 	defaultPoll = 20 * time.Second
 	defaultBase = "main"
@@ -138,13 +139,17 @@ func (s *run) step(ctx context.Context, st factory.Step) factory.Event {
 	case factory.StepDesign:
 		msg = designPrompt(s.task)
 	case factory.StepImplement:
-		msg = implementPrompt(s.r.Repo, s.r.base(), s.task, s.design)
+		msg = implementPrompt(s.r.base(), s.task, s.design)
 	case factory.StepFix:
 		msg = fixPrompt(s.findings)
 	case factory.StepOpenPR:
 		msg = openPRPrompt(s.push.Branch, s.r.base())
 	}
-	text, err := s.call(ctx, a, msg)
+	cctx := ctx
+	if st == factory.StepImplement || st == factory.StepFix {
+		cctx = codex.AllowCommit(ctx)
+	}
+	text, err := s.call(cctx, a, msg)
 	e := factory.EvFailed
 	var notes []string
 	if err == nil {
@@ -185,7 +190,7 @@ func (s *run) openPR(ctx context.Context, r prReport) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// Not trust the check above alone: claude can push between it and the POST.
+	// Not trust the check above alone: the push token can move the branch between it and the POST.
 	if pr.SHA != s.push.SHA {
 		if cerr := s.r.CI.ClosePR(ctx, pr.Number); cerr != nil {
 			return "", fmt.Errorf("%s opened at %s, not reviewed %s, and close failed: %w", pr.URL, pr.SHA, s.push.SHA, cerr)
@@ -287,8 +292,13 @@ func (s *run) review(ctx context.Context) factory.Event {
 		s.note(factory.StepReview, "", factory.EvFailed, fmt.Errorf("%d reviewers, need %d", len(reviewers), factory.MinReviewers), nil)
 		return factory.EvFailed
 	}
+	work, err := s.reviewInput(ctx)
+	if err != nil {
+		s.note(factory.StepReview, "", factory.EvFailed, err, nil)
+		return factory.EvFailed
+	}
 	for _, a := range reviewers {
-		text, err := s.call(ctx, a, reviewPrompt(a, s.task, s.design, s.work))
+		text, err := s.call(ctx, a, reviewPrompt(a, s.task, s.design, work))
 		e, f := factory.EvFailed, []string(nil)
 		if err == nil {
 			e, f = reviewEvent(text)
@@ -308,8 +318,26 @@ func (s *run) review(ctx context.Context) factory.Event {
 	return factory.EvApproved
 }
 
+// Not the implementer's report alone: reviewers have no clone or GitHub access, so they would judge a summary.
+func (s *run) reviewInput(ctx context.Context) (string, error) {
+	if s.r.CI == nil {
+		return "", errors.New("no CI configured")
+	}
+	d, err := s.r.CI.Diff(ctx, s.r.base(), s.push.SHA)
+	if err != nil {
+		return "", err
+	}
+	note := ""
+	if len(d) > diffBytes {
+		// Not approve on a partial view: the note tells reviewers the rest is unseen.
+		d, note = d[:diffBytes], fmt.Sprintf("\n[diff truncated at %d of %d bytes; reject if the unseen part matters]", diffBytes, len(d))
+	}
+	return fmt.Sprintf("%s\n\nDiff %s...%s (from GitHub):\n```diff\n%s\n```%s",
+		s.work, s.r.base(), s.push.SHA, strings.ReplaceAll(d, "```", "'''"), note), nil
+}
+
 func (s *run) call(ctx context.Context, a factory.Agent, msg string) (string, error) {
-	// Not a new session per call: claude must reuse its clone, reviewers their context.
+	// Not a new session per call: codex must reuse its clone, reviewers their context.
 	rep, err := s.r.Agents.Invoke(ctx, string(a), s.sessions[a], msg)
 	if err != nil {
 		return "", err

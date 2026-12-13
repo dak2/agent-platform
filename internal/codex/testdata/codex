@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Not the real codex: CI has no ChatGPT login; $CODEX_HOME/plan picks the behaviour.
+set -euo pipefail
+printf '%s\n' "$*" >> "$CODEX_HOME/args"
+cat > "$CODEX_HOME/stdin"
+env > "$CODEX_HOME/env"
+plan=$(cat "$CODEX_HOME/plan")
+[[ "$*" == *resume* ]] || echo '{"type":"thread.started","thread_id":"t-1"}'
+case "$plan" in
+  edit) echo "line $RANDOM" >> made.txt
+        echo '{"type":"item.completed","item":{"type":"agent_message","text":"Done.\n{\"commit\":\"Add made.txt\\n\\nWhy: test\"}"}}' ;;
+  leak) grep -o '"refresh_token":"[^"]*"' "$CODEX_HOME/auth.json" > leak.txt
+        echo '{"type":"item.completed","item":{"type":"agent_message","text":"{\"commit\":\"Leak\"}"}}' ;;
+  dirty) echo x > stray.txt
+        echo '{"type":"item.completed","item":{"type":"agent_message","text":"{\"title\":\"t\",\"body\":\"b\"}"}}' ;;
+  pr)   echo '{"type":"item.completed","item":{"type":"agent_message","text":"{\"title\":\"Add made\",\"body\":\"## Why\\nx\"}"}}' ;;
+  fail) echo '{"type":"turn.failed","error":{"message":"usage limit reached"}}' ;;
+esac
+echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'

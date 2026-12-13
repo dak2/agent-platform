@@ -51,6 +51,8 @@
           elan
           shellcheck
           claude-code
+          # Not npm: nixpkgs pins it; `orchestrator codex-check` verifies this version's sandbox profile.
+          codex
         ];
       };
     in

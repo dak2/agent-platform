@@ -8,14 +8,18 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/dak2/agent-platform/internal/ci"
+	"github.com/dak2/agent-platform/internal/codex"
 	"github.com/dak2/agent-platform/internal/factory"
 	"github.com/dak2/agent-platform/internal/kagent"
+	"github.com/dak2/agent-platform/internal/ledger"
 	"github.com/dak2/agent-platform/internal/orchestrator"
 )
 
@@ -23,6 +27,7 @@ const usage = `usage:
   orchestrator run -kind <kind> [task]     task from args or stdin; kinds: %s
   orchestrator merge-mode [-before N -after N] < paths   changed paths, one per line
   orchestrator probe [-sandbox] [agent...]  each agent answers in the reply protocol (-sandbox: runs Go); scripts/doctor.sh
+  orchestrator codex-check                  codex is signed in with ChatGPT and its sandbox denies auth.json and network
 
 Harness loop (docs/harness-loop.md):
   orchestrator harvest [-repo o/n] [-since 720h]     human interventions on GitHub -> ledger
@@ -35,8 +40,9 @@ Harness loop (docs/harness-loop.md):
 
 Env: KAGENT_MCP_URL (default http://127.0.0.1:8083/mcp), KAGENT_USER (admin@kagent.dev),
 KAGENT_NAMESPACE (kagent), FACTORY_LEDGER (~/.local/state/agent-platform/ledger.jsonl),
-GITHUB_TOKEN, GITHUB_REPOSITORY (dak2/agent-platform), FACTORY_BOT, FACTORY_HUMANS.
-run -kind build waits for the "test" check on each commit claude pushes (-ci-wait, default 30m).
+GITHUB_TOKEN, GITHUB_REPOSITORY (dak2/agent-platform), FACTORY_BOT, FACTORY_HUMANS,
+GITHUB_PUSH_TOKEN (codex's pushes), CODEX_BIN (codex), FACTORY_CODEX_HOME (<state>/codex-home).
+run -kind build waits for the "test" check on each commit codex's runner pushes (-ci-wait, default 30m).
 Exit: 0 answered / pr-opened / auto, 2 escalated / human, 1 error.
 `
 
@@ -54,6 +60,8 @@ func main() {
 		code, err = mergeCmd(os.Args[2:], os.Stdin)
 	case "probe":
 		code, err = probeCmd(os.Args[2:])
+	case "codex-check":
+		code, err = codexCheckCmd()
 	case "harvest":
 		code, err = harvestCmd(os.Args[2:])
 	case "propose":
@@ -117,12 +125,16 @@ func runCmd(args []string) (int, error) {
 			return 0, err
 		}
 		defer c.Close()
-		r.Agents = c
+		agents := orchestrator.Agents{Kagent: c}
 		if factory.Route(factory.Kind(*kind)).Loop {
 			if r.Reviewers, err = deployedReviewers(ctx, c); err != nil {
 				return 0, err
 			}
+			if agents.Codex, err = codexRunner(); err != nil {
+				return 0, err
+			}
 		}
+		r.Agents = agents
 	}
 	res := r.Run(ctx, factory.Kind(*kind), task)
 	// Not fail the run on a ledger error: the answer matters more than the signal.
@@ -206,11 +218,50 @@ func mergeCmd(args []string, in io.Reader) (int, error) {
 	return 0, nil
 }
 
-// Not claude's own report: CI on the pushed commit is the test gate (docs/orchestrator.md).
+// Not codex's own report: CI on the pushed commit is the test gate (docs/orchestrator.md).
 func newRunner(a orchestrator.Invoker) *orchestrator.Runner {
 	repo := env("GITHUB_REPOSITORY", "dak2/agent-platform")
-	return &orchestrator.Runner{Agents: a, Repo: repo, CI: &ci.GitHub{Base: env("GITHUB_API_URL", "https://api.github.com"),
+	return &orchestrator.Runner{Agents: a, CI: &ci.GitHub{Base: env("GITHUB_API_URL", "https://api.github.com"),
 		Token: os.Getenv("GITHUB_TOKEN"), Repo: repo}}
+}
+
+// Not ~/.codex: one auth.json per runner, so the user's own Codex sessions never rotate the factory's token.
+// https://learn.chatgpt.com/docs/auth/ci-cd-auth
+func codexRunner() (*codex.Runner, error) {
+	state := ledger.StateDir()
+	g, _ := exec.LookPath("go")
+	c := &codex.Runner{
+		Bin: env("CODEX_BIN", "codex"), Home: env("FACTORY_CODEX_HOME", filepath.Join(state, "codex-home")),
+		Work: filepath.Join(state, "codex-work"), Base: "main",
+		Remote: "https://github.com/" + env("GITHUB_REPOSITORY", "dak2/agent-platform") + ".git",
+		Token:  os.Getenv("GITHUB_PUSH_TOKEN"), Go: g,
+		Name: "codex (factory)", Email: "codex@factory.invalid",
+	}
+	// Not fail later at clone: the repo is private and a run without the token would only escalate.
+	if c.Token == "" {
+		return nil, fmt.Errorf("GITHUB_PUSH_TOKEN is empty: codex's runner cannot clone or push (docs/operations.md)")
+	}
+	for _, d := range []string{c.Home, c.Work} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			return nil, err
+		}
+	}
+	return c, nil
+}
+
+func codexCheckCmd() (int, error) {
+	c, err := codexRunner()
+	if err != nil {
+		return 0, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	if err := c.Check(ctx); err != nil {
+		fmt.Fprintln(os.Stderr, "orchestrator:", err)
+		return 2, nil
+	}
+	fmt.Println("codex: signed in with ChatGPT; sandbox denies auth.json and network")
+	return 0, nil
 }
 
 // Not the fixed list: an optional reviewer left out by 04 (no API key) would escalate every review.

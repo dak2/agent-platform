@@ -30,11 +30,12 @@ kagent 1.0 needs Kubernetes 1.37+ and kind v0.32+. API group is `api.kagent.dev/
 
 | Agent | Model | Provider in kagent | Role |
 |---|---|---|---|
-| claude | `claude-opus-5-5` | `Anthropic` | Design and implementation: code, tests, fixes; the only agent allowed to push |
+| claude | `claude-opus-5-5` | `Anthropic` | Design: requirements, trade-offs, the plan codex implements |
+| codex (host, not kagent) | Codex CLI default model | ChatGPT plan login (`internal/codex`) | Implementation: code, tests, fixes, PR text; only its runner pushes |
 | claude-reviewer | `claude-opus-5-5` (same ModelConfig) | `Anthropic` | Review in its own agent and session; settles disagreements; never writes or pushes |
 | gemini | `gemini-3.8-flash` | `Gemini` | Research and review: long docs, logs, diffs, comparisons |
 | grok-bot | `grok-4.7` | `OpenAI` + `baseUrl: https://api.x.ai/v1` | Critic and reviewer: bugs, edge cases, security, alternatives |
-| muse (conductor, router) | `muse-spark-1.3` | `OpenAI` + `baseUrl: https://api.meta.ai/v1` | Orchestrator: coordinates only; asks a member for every decision |
+| muse (conductor, router) | `muse-spark-1.3` (gemini without `META_MODEL_API_KEY`) | `OpenAI` + `baseUrl: https://api.meta.ai/v1` | Chat front ends: coordinate only; ask a member for every decision |
 | scribe (Unverified) | `qwen3.5:9b` on host Ollama | `Ollama` | Cheap text work: docs, commit/PR text, conversion, translation |
 
 xAI and Meta are not kagent providers, so they use the OpenAI-compatible client.
@@ -127,9 +128,9 @@ https://kagent.dev/docs/kagent/latest/agents/egress-policies/ , https://docs.oll
 
 conductor default flows:
 
-- Build: (gemini if long input) → claude design and implement → grok-bot, gemini and claude-reviewer review → claude fix
+- Build: (gemini if long input) → claude design → the user runs `orchestrator run -kind build` (codex is not in kagent)
 - Review: grok-bot, gemini and claude-reviewer in parallel → conductor dedupes
-- Incident: gemini triages logs → claude fixes
+- Incident: gemini triages logs → claude proposes the fix
 - Compare options: gemini compares → claude recommends → grok-bot argues back
 - Docs for a change: scribe drafts → claude checks facts if it matters
 - Simple text work: scribe alone (preferred over cloud members because it is free)
@@ -195,10 +196,11 @@ Each Session belongs to one agent; agents never share one. Long-term memory (pgv
 
 - Secrets: `.env` (gitignored) → Kubernetes Secrets by `04-agents.sh`. Never in the repo.
 - Sandboxes: gVisor; egress denied by default. Model and MCP endpoints are allowed automatically.
-- claude's `EgressPolicy` `github-push` (`agents/github-push.yaml`): git to github.com with a token the egress gateway injects.
 - claude's and claude-reviewer's `EgressPolicy` `claude-plan` (`agents/claude-plan.yaml`, plan only): the Claude plan token as `Authorization` on api.anthropic.com.
-  Only claude gets GitHub write, and only as a root agent (P5 in [formal-spec.md](formal-spec.md)). The orchestrator opens PRs;
+  No kagent agent gets GitHub write: only codex's host runner pushes (P5 in [formal-spec.md](formal-spec.md)). The orchestrator opens PRs;
   `main` protected by a ruleset; humans merge. Planned (Home Repo): read-only GitHub egress for other agents.
+- codex runs on the host, not in gVisor: Codex's own sandbox (`internal/codex`) allows writes only in its clone and `/tmp`,
+  denies its `CODEX_HOME` (the ChatGPT tokens) and has no network. `orchestrator codex-check` verifies both.
 
 ## Repository layout
 

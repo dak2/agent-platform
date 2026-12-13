@@ -5,9 +5,9 @@ Instructions for AI agents and developers working on this repo. Read this first.
 ## What this is
 
 Infra config for a multi-agent platform on one Ubuntu desktop: kind + kagent 1.0.1, four cloud agents
-(claude implements; claude-reviewer, gemini and grok-bot review), one local-LLM agent (scribe), plus conductor and router
-on muse (coordinate only),
-monitored with OTel + Grafana.
+(claude designs; claude-reviewer, gemini and grok-bot review), one local-LLM agent (scribe), plus conductor and router
+on muse (coordinate only), monitored with OTel + Grafana.
+codex implements on the host with the ChatGPT plan, so this repo stays private.
 A Go orchestrator (`cmd/orchestrator`) owns loop, routing and merge decisions.
 Phase 0 passed on the desktop on 2026-12-12; see docs/roadmap.md for checks still open.
 
@@ -37,6 +37,7 @@ Phase 0 passed on the desktop on 2026-12-12; see docs/roadmap.md for checks stil
   (`go test ./agents` checks it).
 - Shared skills: edit `skills/` and pin the image digest CI prints (`docs/operations.md`); never list skills in `agents/*.yaml`.
 - Host CLIs come from `flake.nix` (pinned by `flake.lock`); add a tool there, never a `curl | sh` in a script.
+- Never make this repo public: codex's ChatGPT-plan automation is for private repos only.
 - Never commit secrets. Keys live in `.env` (gitignored) and become Kubernetes Secrets.
 - Keep `:8083/mcp` on `127.0.0.1`; it has no auth.
 - Label claims in docs as Decided / Planned / Proposed / Unverified. Do not call anything

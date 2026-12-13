@@ -38,7 +38,8 @@ declare -A AGENT_KEY=([grok-bot]=XAI_API_KEY)
 has_key() { [[ -n "${!1:-}" ]]; }
 missing_agents() { local a; for a in "${!AGENT_KEY[@]}"; do has_key "${AGENT_KEY[$a]}" || echo "$a"; done; }
 # Not muse without its key: conductor/router would fail every call. claude is the documented fallback.
-orchestrator_model() { if has_key META_MODEL_API_KEY; then echo muse; else echo claude; fi; }
+# Not claude: conductor and router are ADK agents, which cannot use the Claude plan, so claude there bills the API key.
+orchestrator_model() { if has_key META_MODEL_API_KEY; then echo muse; else echo gemini; fi; }
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 need() { command -v "$1" >/dev/null 2>&1 || { echo "missing: $1" >&2; exit 1; }; }

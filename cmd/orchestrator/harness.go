@@ -132,7 +132,11 @@ func proposeCmd(args []string) (int, error) {
 		return 0, err
 	}
 	defer unlock()
-	r := newRunner(c)
+	cx, err := codexRunner()
+	if err != nil {
+		return 0, err
+	}
+	r := newRunner(orchestrator.Agents{Kagent: c, Codex: cx})
 	if r.Reviewers, err = deployedReviewers(ctx, c); err != nil {
 		return 0, err
 	}

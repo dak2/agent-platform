@@ -53,12 +53,13 @@ model_ok() { # id agent what
 
 # Not stderr in the result: go run's download lines would break the JSON. Errors go to $ERR.
 ERR="$(mktemp)"; trap 'rm -f "$ERR"' EXIT
-probe() {
-  if [[ -x "$ROOT/bin/orchestrator" ]]; then "$ROOT/bin/orchestrator" probe "$@" 2>"$ERR"
-  elif command -v orchestrator >/dev/null; then orchestrator probe "$@" 2>"$ERR"
-  else (cd "$ROOT" && go run ./cmd/orchestrator probe "$@") 2>"$ERR"
+orch() {
+  if [[ -x "$ROOT/bin/orchestrator" ]]; then "$ROOT/bin/orchestrator" "$@"
+  elif command -v orchestrator >/dev/null; then orchestrator "$@"
+  else (cd "$ROOT" && go run ./cmd/orchestrator "$@")
   fi
 }
+probe() { orch probe "$@" 2>"$ERR"; }
 why() { jq -r "$1" <<<"$2" 2>/dev/null | grep . || tail -n1 "$ERR"; }
 
 ctx="$(kubectl config current-context 2>/dev/null || true)"
@@ -233,6 +234,14 @@ elif [[ "$(command -v kind)" != "$TOOLS/bin/kind" ]]; then res 15 FAIL "kind res
 elif [[ "$have_docker" != "$DOCKER_VERSION" ]]; then res 15 FAIL "Docker '$have_docker', want $DOCKER_VERSION"
 elif [[ "${have_containerd%%~*}" != "$CONTAINERD_VERSION" ]]; then res 15 FAIL "containerd.io '$have_containerd', want $CONTAINERD_VERSION"
 else res 15 PASS "tools from flake.lock, Docker $have_docker, containerd $CONTAINERD_VERSION"
+fi
+
+log "20 codex signed in with ChatGPT; its sandbox denies auth.json and network"
+# Not a model call: the check must not spend plan quota, and login plus sandbox are what fail on a new host.
+if ! has_key GITHUB_PUSH_TOKEN; then res 20 FAIL "GITHUB_PUSH_TOKEN empty in .env: codex's runner cannot clone or push"
+elif ! command -v codex >/dev/null; then res 20 FAIL "no codex on PATH (run 00-prereqs.sh)"
+elif out=$(orch codex-check 2>&1); then res 20 PASS "$out"
+else res 20 FAIL "${out//$'\n'/ }"
 fi
 
 mkdir -p "$STATE"

@@ -23,16 +23,6 @@ metadata:
   namespace: kagent
 spec:
   kagent: {}
-  # Not a credential: git sends this placeholder, and the egress gateway replaces it only on origins whose
-  # EgressPolicy carries a Secret (github-push, claude only). Not credentialRef: kagent 1.0.1 does not serve it.
-  #   https://git-scm.com/docs/git-config#ENVIRONMENT
-  env:
-    - name: GIT_CONFIG_COUNT
-      value: "1"
-    - name: GIT_CONFIG_KEY_0
-      value: http.https://github.com/.extraHeader
-    - name: GIT_CONFIG_VALUE_0
-      value: "Authorization: Basic kagent-credential-injected"
   workload:
     # Not left stale: the image bakes in go.sum's modules offline, so a go.sum change needs a rebuild and a new pin.
     #   `go test ./agents` fails until this matches `sha256sum go.sum`.
@@ -60,12 +50,6 @@ spec:
   env:
     - name: CLAUDE_CODE_OAUTH_TOKEN
       value: kagent-credential-injected
-    - name: GIT_CONFIG_COUNT
-      value: "1"
-    - name: GIT_CONFIG_KEY_0
-      value: http.https://github.com/.extraHeader
-    - name: GIT_CONFIG_VALUE_0
-      value: "Authorization: Basic kagent-credential-injected"
   workload:
     # go.sum sha256: bff79360e9706b05de6a9eb1d3ad99002c1e65e52b78c6d94c2b52df622a3c3f
     image: ghcr.io/dak2/agent-platform/claude-runtime@sha256:0c0013cb329713afc692cf5d26932cb347a7dfe9def6740e4e4b712d3b0a3226  # sha-e625e0b

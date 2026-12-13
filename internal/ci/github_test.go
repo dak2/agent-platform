@@ -22,6 +22,10 @@ func TestGitHub(t *testing.T) {
 		fmt.Fprintf(w, `{"commit":{"sha":%q}}`, sha)
 	})
 	mux.HandleFunc("GET /repos/o/r/compare/{spec}", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Accept") == "application/vnd.github.diff" {
+			fmt.Fprint(w, "diff --git a/a.go b/a.go\n")
+			return
+		}
 		fmt.Fprint(w, `{"files":[{"filename":"a.go"},{"filename":"b.yml","previous_filename":".github/workflows/ci.yml"}]}`)
 	})
 	mux.HandleFunc("GET /repos/o/r/commits/{sha}/check-runs", func(w http.ResponseWriter, r *http.Request) {
@@ -43,6 +47,9 @@ func TestGitHub(t *testing.T) {
 
 	if h, err := g.Head(ctx, "feat/x"); err != nil || h != sha {
 		t.Errorf("Head: %q %v", h, err)
+	}
+	if d, err := g.Diff(ctx, "main", sha); err != nil || d != "diff --git a/a.go b/a.go\n" {
+		t.Errorf("Diff: %q %v", d, err)
 	}
 	if c, err := g.Changed(ctx, "main", sha); err != nil || !slices.Equal(c, []string{"a.go", "b.yml", ".github/workflows/ci.yml"}) {
 		t.Errorf("Changed: %v %v", c, err)

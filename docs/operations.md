@@ -65,21 +65,42 @@ Gotchas:
 - A Session freezes its config at creation. After changing a ModelConfig, telemetry or AgentTemplate,
   start a new Session (`kagent-chat <agent> --new`).
 
-## First build run (roadmap check 17)
+## First build run (roadmap check 20)
+
+codex implements on the host with your ChatGPT plan (docs/orchestrator.md#codex-on-the-host).
+Private repo only: OpenAI's terms for this workflow exclude public repositories.
 
 1. Create a fine-grained PAT at https://github.com/settings/personal-access-tokens/new: owner `dak2`,
    only `agent-platform`, Repository permissions **Contents: Read and write** only, 30-day expiry.
-   Put it in `.env` as `GITHUB_PUSH_TOKEN`, then rerun `./scripts/04-agents.sh`.
-2. `kubectl -n kagent get agent claude -o jsonpath='{.status.conditions[?(@.type=="EgressPoliciesApplied")]}'` shows `Applied`.
+   Put it in `.env` as `GITHUB_PUSH_TOKEN`.
+2. Sign codex in once, in its own home (not `~/.codex`, so your own Codex sessions never rotate its token):
+
+```bash
+mkdir -p ~/.local/state/agent-platform/codex-home
+CODEX_HOME=~/.local/state/agent-platform/codex-home codex login --device-auth   # ChatGPT account, not an API key
+scripts/doctor.sh   # row 20: signed in with ChatGPT; sandbox denies auth.json and network
+```
+
+If row 20 says the workspace write failed, Codex's sandbox cannot create a user namespace. On Ubuntu 24.04
+(https://learn.chatgpt.com/docs/sandboxing):
+
+```bash
+sudo apt install bubblewrap apparmor-profiles apparmor-utils
+sudo install -m 0644 /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/bwrap-userns-restrict
+sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+```
+
 3. With `08`'s port-forward running:
 
 ```bash
 CGO_ENABLED=0 go build -o bin/orchestrator ./cmd/orchestrator
+set -a; . ./.env; set +a
 GITHUB_TOKEN=$(gh auth token) bin/orchestrator run -kind build "<task>" | tee /tmp/build.json
 ```
 
 Exit 0 with `pr` = done: review and merge the PR by hand. Exit 2 = escalated: `reason` and `trace` say where.
-Rotate: new PAT in `.env`, rerun `04`; the gateway picks it up within 5 minutes. Revoke: empty it and rerun `04`.
+Rotate the PAT: new value in `.env`. If codex's login expires or is revoked, `codex-check` fails: sign in again as in 2.
+Clones pile up in `~/.local/state/agent-platform/codex-work/`; delete old ones when you like.
 
 ## Session history
 
@@ -134,6 +155,8 @@ kubectl -n kagent get agent claude -o jsonpath='{.spec.harnessRef.name}'   # cla
 - `scripts/spend.sh` does not count these calls: they cost no API money.
 - router loses its claude and claude-reviewer subAgents (its ADK Actor cannot use the plan), so it points
   you to `kagent-chat claude` or conductor instead. conductor and the orchestrator still call both agents.
+- conductor and router never use the plan (ADK agents). Without `META_MODEL_API_KEY` they run on gemini,
+  so none of the factory's Claude calls bill the API key.
 - The image's managed settings deny WebSearch and WebFetch and turn off claude.ai connectors and plugin/skill
   sync, so the plan login keeps the "no internet" sandbox (`images/claude-runtime/managed-settings.json`).
 - The timer file changed to every 12 hours. Reinstall it once:

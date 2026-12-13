@@ -27,7 +27,7 @@ Eval results are cached per (eval set, SHA), so a pass with no new commits runs 
 | Capture (loop) | `orchestrator run` | Appends test failures, review findings and escalations to the ledger |
 | Capture (human) | `orchestrator harvest` | From PRs by `FACTORY_BOT`: reviews, comments and commits by `FACTORY_HUMANS`, closed-unmerged PRs; merged `Revert "..."` PRs by anyone |
 | Cluster | `orchestrator propose -dry-run` | Groups similar signals by word overlap; keeps clusters seen in ≥2 tasks/PRs with weight ≥3 |
-| Propose | `orchestrator propose` | Runs one `build` inner loop per cluster (no cap) with the evidence; claude writes a `harness:` PR, the orchestrator opens it |
+| Propose | `orchestrator propose` | Runs one `build` inner loop per cluster (no cap) with the evidence; codex writes a `harness:` PR, the orchestrator opens it |
 | Eval | `eval/run <dir>` | Human-owned ([eval/README.md](../eval/README.md)). Fails if a changed prompt has no task; else, under the prompts lock, syncs the checkout's prompts, runs `orchestrator eval`, restores `main`'s prompts; prints `{"tasks":{"<id>":true\|false}}` |
 | Gate | `orchestrator gate` | Merge mode: `Classify` plus the rules below |
 | Merge | script | Squash-merge pinned to the evaluated SHA, only if every check run passed (`skills-image` is path-filtered, so not required); posts status `eval` |
@@ -99,7 +99,7 @@ the merge policy, the Lean spec. The loop still proposes them; a human merges.
 | Item | Status |
 |---|---|
 | `eval/run` and the task set, including canaries | Planned: reviewer tasks only; owner approves the drafts |
-| Non-review tasks (claude implement, scribe write) | Proposed |
+| Non-review tasks (codex implement, scribe write) | Proposed |
 | Repeat flaky tasks (majority of N) before a revert | Done: `EVAL_REPEAT` (default 3) |
 | Split prompts into `prompts/<agent>.md` so prompt PRs can auto-merge | Done |
 | Apply merged prompts to the cluster after a merge or revert (`sync-prompts.sh`) | Done |

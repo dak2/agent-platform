@@ -6,6 +6,7 @@ type Agent string
 
 const (
 	Claude         Agent = "claude"
+	Codex          Agent = "codex"
 	ClaudeReviewer Agent = "claude-reviewer"
 	Gemini         Agent = "gemini"
 	GrokBot        Agent = "grok-bot"
@@ -13,7 +14,7 @@ const (
 )
 
 // Not conductor or router: calling a front end from the control plane would loop.
-var Members = []Agent{Claude, ClaudeReviewer, Gemini, GrokBot, Scribe}
+var Members = []Agent{Claude, Codex, ClaudeReviewer, Gemini, GrokBot, Scribe}
 
 type Kind string
 
@@ -37,12 +38,12 @@ type Target struct {
 func Route(k Kind) Target {
 	switch k {
 	case KindBuild:
-		// Not a single claude call: code reaches a PR only through tests and review.
-		return Target{Agent: Claude, Loop: true}
+		// Not a single codex call: code reaches a PR only through tests and review.
+		return Target{Agent: Codex, Loop: true}
 	case KindDesign:
 		return Target{Agent: Claude}
 	case KindReview:
-		// Not claude: it writes the factory's code, so a review there could be of its own work.
+		// Not claude: it designs the factory's changes, so a review there could be of its own design.
 		return Target{Agent: ClaudeReviewer}
 	case KindResearch:
 		return Target{Agent: Gemini}
@@ -54,10 +55,10 @@ func Route(k Kind) Target {
 	return Target{Human: true}
 }
 
-// Not claude: it wrote the change; claude-reviewer is the same model in its own agent and session.
+// Not codex or claude: codex wrote the change and claude designed it; claude-reviewer has its own session.
 var Reviewers = []Agent{GrokBot, Gemini, ClaudeReviewer}
 
-// Not one: a lone reviewer is a single opinion, and claude-reviewer alone is the author's model.
+// Not one: a lone reviewer is a single opinion, and claude-reviewer alone is the designer's model.
 const MinReviewers = 2
 
 // ActiveReviewers keeps the Reviewers that are deployed, in order.
@@ -74,9 +75,11 @@ func ActiveReviewers(deployed []Agent) ([]Agent, bool) {
 
 func StepAgent(s Step) (a Agent, ok bool) {
 	switch s {
-	case StepDesign, StepImplement, StepFix, StepOpenPR:
-		// Not any other agent: claude is the only one with GitHub write (P5).
+	case StepDesign:
 		return Claude, true
+	case StepImplement, StepFix, StepOpenPR:
+		// Not any other agent: only codex's runner pushes (P5), and the PR text needs its workspace.
+		return Codex, true
 	}
 	return "", false
 }
