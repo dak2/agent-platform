@@ -6,17 +6,20 @@ import (
 )
 
 func evalOf(pass ...bool) EvalRun {
-	e := EvalRun{"canary/approve-bug": true}
+	e := EvalRun{"canary/approve-bug": true, "holdout/canary/x": true, "holdout/review/y": true}
 	for i, p := range pass {
 		e["t"+string(rune('a'+i))] = p
 	}
 	return e
 }
 
+func usd(x float64) *float64 { return &x }
+
 func TestGate(t *testing.T) {
 	gi := func(f func(*GateInput)) GateInput {
 		in := GateInput{Paths: []string{"prompts/gemini.md"}, Before: evalOf(true, true, true, true, false),
-			After: evalOf(true, true, true, true, true), ChangedLines: 10}
+			After: evalOf(true, true, true, true, true), ChangedLines: 10,
+			BeforeCost: Cost{Calls: 10, Seconds: 100, USD: usd(1)}, AfterCost: Cost{Calls: 12, Seconds: 130, USD: usd(1.3)}}
 		if f != nil {
 			f(&in)
 		}
@@ -51,10 +54,31 @@ func TestGate(t *testing.T) {
 			delete(in.Before, "canary/approve-bug")
 			in.After = EvalRun{"ta": true, "tb": true, "tc": true, "td": true, "te": true}
 		}), MergeHuman, "no canary"},
+		{"held-out canary is not a dev canary", gi(func(in *GateInput) {
+			delete(in.Before, "canary/approve-bug")
+			delete(in.After, "canary/approve-bug")
+		}), MergeHuman, "no canary"},
 		{"too small", gi(func(in *GateInput) {
-			in.Before = EvalRun{"canary/x": true, "a": true}
-			in.After = EvalRun{"canary/x": true, "a": true}
+			in.Before = EvalRun{"canary/x": true, "a": true, "holdout/a": true, "holdout/b": true}
+			in.After = in.Before
 		}), MergeHuman, "too small"},
+		{"no held-out", gi(func(in *GateInput) {
+			delete(in.Before, "holdout/canary/x")
+			delete(in.After, "holdout/canary/x")
+		}), MergeHuman, "held-out"},
+		{"held-out regressed, unnamed", gi(func(in *GateInput) {
+			in.After["holdout/canary/x"] = false
+		}), MergeHuman, "task regressed: 1 held-out task(s)"},
+		{"held-out task added, unnamed", gi(func(in *GateInput) {
+			in.After["holdout/new"] = true
+		}), MergeHuman, "task set changed: 1 held-out task(s)"},
+		{"cost rose", gi(func(in *GateInput) { in.AfterCost.USD = usd(1.6) }), MergeHuman, "cost per call rose"},
+		{"time rose", gi(func(in *GateInput) { in.AfterCost.Seconds = 250 }), MergeHuman, "time per call rose"},
+		{"cost unknown", gi(func(in *GateInput) { in.AfterCost.USD = nil }), MergeHuman, "cost unknown"},
+		{"no calls", gi(func(in *GateInput) { in.BeforeCost.Calls = 0 }), MergeHuman, "cost unknown"},
+		{"free model", gi(func(in *GateInput) {
+			in.BeforeCost.USD, in.AfterCost.USD = usd(0), usd(0.0001)
+		}), MergeAuto, ""},
 		{"too big", gi(func(in *GateInput) { in.ChangedLines = MaxAutoLines + 1 }), MergeHuman, "diff size"},
 		{"zero lines", gi(func(in *GateInput) { in.ChangedLines = 0 }), MergeHuman, "diff size"},
 		{"paused", gi(func(in *GateInput) {
@@ -123,5 +147,12 @@ func TestArea(t *testing.T) {
 		if got := Area(in); got != want {
 			t.Errorf("Area(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestPublic(t *testing.T) {
+	got := strings.Join(Public([]string{"canary/a", "holdout/b", "holdout/c", "review/d"}), ",")
+	if want := "canary/a,review/d,2 held-out task(s)"; got != want {
+		t.Fatalf("Public = %q, want %q", got, want)
 	}
 }

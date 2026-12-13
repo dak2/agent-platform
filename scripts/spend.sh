@@ -1,14 +1,22 @@
 #!/usr/bin/env bash
 # Estimated model spend over the last 24h from Prometheus token counters, priced by observability/prices.json.
 # Exit 0 under FACTORY_DAILY_USD_CAP, 2 at or over it, 1 when spend is unknown (fail closed).
+# --since <unix-ts>: spend from then to now, no cap check (eval/run).
 # Not the providers' billing APIs: Anthropic's needs an admin key, Gemini has none; Console limits are the backstop.
 source "$(dirname "$0")/lib.sh"
 need kubectl; need jq
 
 CAP="${FACTORY_DAILY_USD_CAP:-}"
+WINDOW=24h
+SINCE=false
+if [[ "${1:-}" == --since ]]; then
+  [[ "${2:-}" =~ ^[0-9]+$ ]] || { echo "--since needs a unix timestamp" >&2; exit 1; }
+  # Not two raw counter readings: delta_to_cumulative drops a stream idle 5m, so its counter restarts mid-eval and a raw diff undercounts; increase() handles resets.
+  #   https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/deltatocumulativeprocessor
+  SINCE=true; CAP=0; WINDOW="$(( $(date +%s) - $2 > 0 ? $(date +%s) - $2 : 1 ))s"
+fi
 [[ $CAP =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo "FACTORY_DAILY_USD_CAP must be a number in .env" >&2; exit 1; }
 PRICES="${FACTORY_PRICES:-$ROOT/observability/prices.json}"
-WINDOW=24h
 # Not port-forwards: same API server service proxy as doctor.sh.
 PROM="/api/v1/namespaces/telemetry/services/http:kube-prometheus-stack-prometheus:9090/proxy"
 
@@ -58,6 +66,7 @@ fi
 if jq -e '.unpriced | length > 0' "$r" >/dev/null; then
   echo "no price for: $(jq -r '.unpriced | join(", ")' "$r"); add it to $PRICES" >&2; exit 1
 fi
+$SINCE && exit 0
 if jq -e '.spend_usd >= .cap_usd' "$r" >/dev/null; then
   echo "spend \$$(jq -r '.spend_usd' "$r") in $WINDOW reached cap \$$CAP" >&2; exit 2
 fi

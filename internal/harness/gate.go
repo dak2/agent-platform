@@ -38,19 +38,21 @@ func History(sigs []ledger.Signal, mergesSince, revertsSince time.Time) map[stri
 
 type evalFile struct {
 	Tasks map[string]bool `json:"tasks"`
+	factory.Cost
 }
 
-func ReadEval(path string) (factory.EvalRun, error) {
+// Not fail on missing cost fields: Gate treats unknown cost as human merge.
+func ReadEval(path string) (factory.EvalRun, factory.Cost, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return nil, factory.Cost{}, err
 	}
 	var f evalFile
 	if err := json.Unmarshal(b, &f); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, factory.Cost{}, fmt.Errorf("%s: %w", path, err)
 	}
 	if f.Tasks == nil {
-		return nil, fmt.Errorf("%s: no tasks", path)
+		return nil, factory.Cost{}, fmt.Errorf("%s: no tasks", path)
 	}
-	return factory.EvalRun(f.Tasks), nil
+	return factory.EvalRun(f.Tasks), f.Cost, nil
 }
