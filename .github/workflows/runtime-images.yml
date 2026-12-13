@@ -1,14 +1,15 @@
 # Not built on every push: the image only changes with its Dockerfile or go.mod/go.sum.
 # Not main-only: the PR that changes the image also pins its digest in agents/harness.yaml, so it needs one.
-name: muse-image
+name: runtime-images
 
 on:
   pull_request:
     paths:
       - images/muse-runtime/**
+      - images/claude-runtime/**
       - go.mod
       - go.sum
-      - .github/workflows/muse-image.yml
+      - .github/workflows/runtime-images.yml
   workflow_dispatch:
 
 permissions:
@@ -18,11 +19,20 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # Not one job: an image whose Dockerfile did not change still needs a rebuild when go.sum does.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: muse-runtime
+            harness: kagent-go
+          - name: claude-runtime
+            harness: claude-code
     permissions:
       contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/${{ github.repository }}/muse-runtime
+      IMAGE: ghcr.io/${{ github.repository }}/${{ matrix.name }}
       # Not pushed from forks: their token cannot write packages; the build still validates the Dockerfile.
       PUSH: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
     steps:
@@ -39,28 +49,40 @@ jobs:
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: images/muse-runtime/Dockerfile
+          file: images/${{ matrix.name }}/Dockerfile
           # Not arm64: the kind cluster runs on the amd64 desktop.
           platforms: linux/amd64
           load: true
-          tags: muse-runtime:ci
+          tags: ${{ matrix.name }}:ci
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
       - name: Smoke test
         # Not with network: agents have none, so checks must pass offline.
         run: |
-          docker run --rm --network none --entrypoint bash -v "$PWD:/src:ro" muse-runtime:ci -c '
+          docker run --rm --network none --entrypoint bash -v "$PWD:/src:ro" ${{ matrix.name }}:ci -c '
             set -euo pipefail
             test "$(id -u)" = 65532
             cp -r /src "$HOME/repo" && cd "$HOME/repo"
             go version
             scripts/check.sh'
+      - name: Plan entrypoint test
+        if: matrix.name == 'claude-runtime'
+        # Not the real adapter: a stub in its place prints the env it would get.
+        run: |
+          printf '#!/bin/sh\nenv\n' > "$RUNNER_TEMP/stub" && chmod +x "$RUNNER_TEMP/stub"
+          run() { docker run --rm --network none -v "$RUNNER_TEMP/stub:/usr/local/bin/kagent-claude:ro" "$@" claude-runtime:ci; }
+          if run -e ANTHROPIC_API_KEY=k; then echo "entrypoint ran without CLAUDE_CODE_OAUTH_TOKEN"; exit 1; fi
+          env=$(run -e ANTHROPIC_API_KEY=k -e CLAUDE_CODE_OAUTH_TOKEN=t)
+          if grep -q '^ANTHROPIC_API_KEY=' <<<"$env"; then echo "entrypoint kept ANTHROPIC_API_KEY"; exit 1; fi
+          grep -qx 'CLAUDE_CODE_OAUTH_TOKEN=t' <<<"$env"
+          docker run --rm --network none --entrypoint cat claude-runtime:ci /etc/claude-code/managed-settings.json \
+            | jq -e '.permissions.deny == ["WebSearch", "WebFetch"] and .disableClaudeAiConnectors'
       - if: env.PUSH == 'true'
         id: push
         # Not a second build: the builder cache from the step above makes this a push only.
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: images/muse-runtime/Dockerfile
+          file: images/${{ matrix.name }}/Dockerfile
           platforms: linux/amd64
           push: true
           tags: ${{ env.IMAGE }}:sha-${{ github.event.pull_request.head.sha || github.sha }}
@@ -69,9 +91,10 @@ jobs:
         name: Pin hint
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
+          HARNESS: ${{ matrix.harness }}
         run: |
           {
-            echo "Pin in agents/harness.yaml (Harness kagent-go):"
+            echo "Pin in agents/harness.yaml (Harness ${HARNESS}):"
             echo '```yaml'
             echo "    image: ${IMAGE}@${DIGEST}"
             echo '```'

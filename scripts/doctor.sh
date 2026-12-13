@@ -191,9 +191,10 @@ else
     fi
   fi
 
-  log "12 claude on kagent-go runs Go in its sandbox"
+  log "12 claude on a Go Harness runs Go in its sandbox"
   h=$(kubectl -n "$NS" get agent claude -o jsonpath='{.spec.harnessRef.name}' 2>/dev/null || true)
-  if [[ "$h" != kagent-go ]]; then res 12 FAIL "agent/claude harnessRef is '${h:-none}', want kagent-go"
+  # Not kagent-go only: with CLAUDE_CODE_OAUTH_TOKEN, 04 puts claude on claude-code, which carries Go too.
+  if [[ "$h" != kagent-go && "$h" != claude-code ]]; then res 12 FAIL "agent/claude harnessRef is '${h:-none}', want kagent-go or claude-code"
   elif out=$(probe -sandbox claude); then res 12 PASS "Go runs from /tmp and \$HOME is writable (nonce hash matched)"
   else res 12 FAIL "$(why '.[0] | "\(.error) got: \(.got)"' "$out")"
   fi

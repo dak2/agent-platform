@@ -14,7 +14,7 @@ spec:
       location: s3://ate-snapshots/kagent/   # Not AWS S3: bucket in the bundled Agent Substrate object store
 ---
 # Not Helm config.harnessImages.kagent: that would give every agent the Go toolchain.
-# Not a tag: the CRD only accepts @sha256 digests. Bump it from the muse-image workflow summary.
+# Not a tag: the CRD only accepts @sha256 digests. Bump it from the runtime-images workflow summary.
 #   https://github.com/kagent-dev/kagent/blob/v1.0.1/go/README.md
 apiVersion: api.kagent.dev/v1alpha3
 kind: Harness
@@ -38,6 +38,37 @@ spec:
     #   `go test ./agents` fails until this matches `sha256sum go.sum`.
     # go.sum sha256: bff79360e9706b05de6a9eb1d3ad99002c1e65e52b78c6d94c2b52df622a3c3f
     image: ghcr.io/dak2/agent-platform/muse-runtime@sha256:ef40215a99af802971a6a404910f604442c7ca821eb52e2cf6bda348aeeb4df4  # sha-653be90
+  substrate:
+    workerPoolRef:
+      name: kagent-default
+    snapshotPolicy:
+      location: s3://ate-snapshots/kagent/
+---
+# claude and claude-reviewer when .env has CLAUDE_CODE_OAUTH_TOKEN (04 switches them): Claude Code on the Claude plan.
+# Not kagent-go: its ADK runtime calls the Messages API itself, which only an API key can pay for.
+#   https://code.claude.com/docs/en/legal-and-compliance#authentication-and-credential-use
+#   https://github.com/kagent-dev/kagent/blob/v1.0.1/go/harness/claude/README.md
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+  name: claude-code
+  namespace: kagent
+spec:
+  claude: {}
+  # Not the token: Claude Code sends this placeholder as "Authorization: Bearer", and EgressPolicy
+  #   claude-plan swaps in the real one. The image's entrypoint drops ANTHROPIC_API_KEY so this is used.
+  env:
+    - name: CLAUDE_CODE_OAUTH_TOKEN
+      value: kagent-credential-injected
+    - name: GIT_CONFIG_COUNT
+      value: "1"
+    - name: GIT_CONFIG_KEY_0
+      value: http.https://github.com/.extraHeader
+    - name: GIT_CONFIG_VALUE_0
+      value: "Authorization: Basic kagent-credential-injected"
+  workload:
+    # go.sum sha256: bff79360e9706b05de6a9eb1d3ad99002c1e65e52b78c6d94c2b52df622a3c3f
+    image: ghcr.io/dak2/agent-platform/claude-runtime@sha256:0c0013cb329713afc692cf5d26932cb347a7dfe9def6740e4e4b712d3b0a3226  # sha-e625e0b
   substrate:
     workerPoolRef:
       name: kagent-default

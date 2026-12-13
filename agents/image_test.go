@@ -17,17 +17,20 @@ func TestRuntimeImageMatchesGoSum(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := goSumPinRe.FindSubmatch(h)
-	if m == nil {
-		t.Fatal("agents/harness.yaml: no `# go.sum sha256:` line above the kagent-go image")
+	// Not one pin: kagent-go and claude-code each bake in go.sum's modules.
+	pins := goSumPinRe.FindAllSubmatch(h, -1)
+	if len(pins) != 2 {
+		t.Fatalf("agents/harness.yaml: want a `# go.sum sha256:` line above each of the 2 Go images, found %d", len(pins))
 	}
 	sum, err := os.ReadFile("../go.sum")
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := sha256.Sum256(sum)
-	if want := string(m[1]); hex.EncodeToString(got[:]) != want {
-		t.Errorf("go.sum changed since the kagent-go image was built (pin says %s, go.sum is %x): "+
-			"rebuild via workflow muse-image, pin the new digest and hash in agents/harness.yaml", want, got)
+	for _, m := range pins {
+		if want := string(m[1]); hex.EncodeToString(got[:]) != want {
+			t.Errorf("go.sum changed since a Go runtime image was built (pin says %s, go.sum is %x): "+
+				"rebuild via workflow runtime-images, pin the new digests and hash in agents/harness.yaml", want, got)
+		}
 	}
 }

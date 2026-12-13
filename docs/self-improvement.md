@@ -38,7 +38,7 @@ collect ─→ analyze ─→ propose PR ─→ eval ─→ merge (auto or human
 
 | Step | What |
 |---|---|
-| Collect (hourly) | Inner-loop outcomes (rounds used, cap hits), review findings on agent PRs, error spans in Tempo, error rates in Prometheus |
+| Collect (every 12 hours) | Inner-loop outcomes (rounds used, cap hits), review findings on agent PRs, error spans in Tempo, error rates in Prometheus |
 | Analyze | claude groups recurring failures and names the cause: prompt, missing skill, missing fact, threshold |
 | Propose | claude opens a PR against Home Repo or this repo, citing the evidence |
 | Eval | Run the eval task set on the desktop cluster; post the score as a required status check `eval` |

@@ -38,7 +38,9 @@ kagent 1.0 needs Kubernetes 1.37+ and kind v0.32+. API group is `api.kagent.dev/
 | scribe (Unverified) | `qwen3.5:9b` on host Ollama | `Ollama` | Cheap text work: docs, commit/PR text, conversion, translation |
 
 xAI and Meta are not kagent providers, so they use the OpenAI-compatible client.
-All agents use the `kagent-native` Harness except claude and router, which use `kagent-go` (see below). Grok's web/X search is a server-side xAI tool and
+All agents use the `kagent-native` Harness except claude and router, which use `kagent-go` (see below).
+With `CLAUDE_CODE_OAUTH_TOKEN` in `.env`, claude and claude-reviewer use `claude-code` instead: kagent's
+Claude Code runtime on the Claude plan, image `images/claude-runtime/` (claude-harness 1.0.1 plus Go). Grok's web/X search is a server-side xAI tool and
 is not available through this path.
 
 Built-in tools: kagent-harness agents already have `bash`, `read_file`, `write_file`, `edit_file`,
@@ -194,6 +196,7 @@ Each Session belongs to one agent; agents never share one. Long-term memory (pgv
 - Secrets: `.env` (gitignored) → Kubernetes Secrets by `04-agents.sh`. Never in the repo.
 - Sandboxes: gVisor; egress denied by default. Model and MCP endpoints are allowed automatically.
 - claude's `EgressPolicy` `github-push` (`agents/github-push.yaml`): git to github.com with a token the egress gateway injects.
+- claude's and claude-reviewer's `EgressPolicy` `claude-plan` (`agents/claude-plan.yaml`, plan only): the Claude plan token as `Authorization` on api.anthropic.com.
   Only claude gets GitHub write, and only as a root agent (P5 in [formal-spec.md](formal-spec.md)). The orchestrator opens PRs;
   `main` protected by a ruleset; humans merge. Planned (Home Repo): read-only GitHub egress for other agents.
 
@@ -213,8 +216,10 @@ observability/                Tempo, Loki, kube-prometheus-stack, OTel Collector
 kagent/telemetry-values.yaml  kagent → OTel
 agents/modelconfigs.yaml      4 cloud ModelConfigs
 agents/local-llm.yaml         scribe: Service llm/ollama, ModelConfig local, agent
-agents/harness.yaml           Harnesses: kagent-native, kagent-go (Go runtime image)
-images/muse-runtime/          Go runtime image for claude/router (built and pushed by .github/workflows/muse-image.yml)
+agents/harness.yaml           Harnesses: kagent-native, kagent-go (Go runtime image), claude-code (Claude plan)
+agents/claude-plan.yaml       EgressPolicy: Claude plan token on api.anthropic.com (04 applies it with the token)
+images/muse-runtime/          Go runtime image for claude/router (built and pushed by .github/workflows/runtime-images.yml)
+images/claude-runtime/        Claude Code runtime image + Go for claude on the Claude plan (same workflow)
 images/skills/                shared skills image (built and pushed by .github/workflows/skills-image.yml)
 skills/                       pstack pin, own skill packages, kagent.yaml patch for every AgentTemplate
 scripts/build-skills.sh       assemble and check the skills image tree

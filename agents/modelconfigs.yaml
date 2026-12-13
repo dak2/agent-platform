@@ -53,3 +53,17 @@ spec:
   apiKeySecretKey: META_MODEL_API_KEY
   openAI:
     baseUrl: https://api.meta.ai/v1
+---
+# claude on the Claude plan (Harness claude-code). The API key is a dummy: the image's entrypoint drops it.
+# Not llm-keys' ANTHROPIC_API_KEY: if the entrypoint ever failed to drop it, calls would bill the API silently.
+# Not promptCaching: kagent's Claude Harness rejects Anthropic options beyond baseUrl; Claude Code caches itself.
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: claude-code
+  namespace: kagent
+spec:
+  provider: Anthropic
+  model: claude-opus-5-5
+  apiKeySecret: claude-plan
+  apiKeySecretKey: unused-api-key

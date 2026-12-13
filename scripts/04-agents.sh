@@ -14,14 +14,28 @@ ORCH_MODEL="$(orchestrator_model)"
   || echo "!! META_MODEL_API_KEY is empty in .env: conductor and router run on claude instead of muse. Fill it in and rerun 04 to switch." >&2
 skip_json="$(printf '%s\n' "${SKIP[@]}" | jq -R 'select(. != "")' | jq -sc .)"
 
+# claude and claude-reviewer run on the Claude plan when .env has CLAUDE_CODE_OAUTH_TOKEN, else on the API key.
+PLAN=false
+if has_key CLAUDE_CODE_OAUTH_TOKEN; then PLAN=true; fi
+
 # Not sed on YAML: kubectl parses the manifests, jq drops skipped agents and sets the orchestrator model.
+# Not router's claude subAgents on the plan: subAgents run in router's ADK Actor, which cannot use a plan token.
+#   conductor still reaches claude through invoke_agent, and the orchestrator calls it directly.
 render() { # file
-  kubectl create --dry-run=client -o json -f "$1" | jq --argjson skip "$skip_json" --arg m "$ORCH_MODEL" '
+  kubectl create --dry-run=client -o json -f "$1" | jq --argjson skip "$skip_json" --arg m "$ORCH_MODEL" --argjson plan "$PLAN" '
+    def claude: .metadata.name | IN("claude", "claude-reviewer");
     (if .kind == "List" then .items else [.] end)
     | map(select((.metadata.name | IN($skip[])) | not)
       | if .kind == "AgentTemplate" and (.metadata.name | IN("conductor", "router")) then
           .spec.modelConfig.name = $m
           | .spec.tools |= map(select((.subAgent.name // "" | IN($skip[])) | not))
+        else . end
+      | if $plan | not then .
+        elif .kind == "AgentTemplate" and claude then .spec.modelConfig.name = "claude-code"
+        elif .kind == "Agent" and claude then
+          .spec.harnessRef.name = "claude-code" | .spec.egressPolicyRefs += [{name: "claude-plan"}]
+        elif .kind == "AgentTemplate" and .metadata.name == "router" then
+          .spec.tools |= map(select(.subAgent.name // "" | IN("claude", "claude-reviewer") | not))
         else . end)
     | {apiVersion: "v1", kind: "List", items: .}'
 }
@@ -49,6 +63,23 @@ else
   kubectl -n kagent delete secret github-push --ignore-not-found
 fi
 kubectl apply -f "$ROOT/agents/github-push.yaml"
+
+# Not the API key: a `claude setup-token` token bills claude's calls to the Claude plan (docs/operations.md).
+#   https://code.claude.com/docs/en/authentication#generate-a-long-lived-token
+if $PLAN; then
+  log "Storing the Claude plan token in Secret 'claude-plan'"
+  # Not --from-literal for the token: argv is readable in /proc by any local process while kubectl runs.
+  printf '%s' "$CLAUDE_CODE_OAUTH_TOKEN" \
+    | kubectl -n kagent create secret generic claude-plan --from-file=token=/dev/stdin \
+      --from-literal=unused-api-key=unused --dry-run=client -o yaml \
+    | kubectl apply -f -
+  kubectl apply -f "$ROOT/agents/claude-plan.yaml"
+else
+  echo "!! CLAUDE_CODE_OAUTH_TOKEN is empty in .env: claude and claude-reviewer bill the API key." >&2
+  # Not left in place: a removed token must stop plan use.
+  kubectl -n kagent delete egresspolicy claude-plan --ignore-not-found
+  kubectl -n kagent delete secret claude-plan --ignore-not-found
+fi
 
 # Not after the agents: AgentTemplates read their systemPromptFrom key from it.
 apply_prompts

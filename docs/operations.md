@@ -101,7 +101,7 @@ Edit `prompts/<agent>.md`, merge to `main`, then roll it out:
 git pull && ./scripts/sync-prompts.sh   # ConfigMap agent-prompts, then waits for new ready revisions
 ```
 
-The hourly harness loop runs the same sync from `main`, so a merge reaches the cluster within an hour
+The harness loop (every 12 hours) runs the same sync from `main`, so a merge reaches the cluster within 12 hours
 without this. Only Sessions created after the sync use the new prompt.
 
 ## Change the merge rules
@@ -115,11 +115,38 @@ scripts/apply-ruleset.sh --apply   # needs an admin token
 
 Admins merge their own PRs with "bypass rules": GitHub never lets an author approve their own PR.
 
+## Run claude on the Claude plan
+
+With `CLAUDE_CODE_OAUTH_TOKEN` in `.env`, 04 moves claude and claude-reviewer to Harness `claude-code`:
+kagent's Claude Code runtime, billed to the Claude plan instead of the API key.
+
+```bash
+claude setup-token                 # on the desktop, signed in to the Max account; prints a 1-year token
+# put it in .env as CLAUDE_CODE_OAUTH_TOKEN=..., then
+scripts/04-agents.sh
+kubectl -n kagent get agent claude -o jsonpath='{.spec.harnessRef.name}'   # claude-code
+```
+
+- The token stays in Secret `claude-plan`; the egress gateway sets it as `Authorization` on
+  `https://api.anthropic.com`. The sandbox only sees a placeholder.
+- Plan limits apply (5-hour windows). A turn that hits them fails and the run escalates; the harness loop
+  runs every 12 hours to stay within ordinary use.
+- `scripts/spend.sh` does not count these calls: they cost no API money.
+- router loses its claude and claude-reviewer subAgents (its ADK Actor cannot use the plan), so it points
+  you to `kagent-chat claude` or conductor instead. conductor and the orchestrator still call both agents.
+- The image's managed settings deny WebSearch and WebFetch and turn off claude.ai connectors and plugin/skill
+  sync, so the plan login keeps the "no internet" sandbox (`images/claude-runtime/managed-settings.json`).
+- The timer file changed to every 12 hours. Reinstall it once:
+  `cp systemd/harness-loop.timer ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user restart harness-loop.timer`.
+- Renew the token before it expires (1 year): rerun `claude setup-token` and 04. Empty it and rerun 04 to
+  go back to the API key. Start a new Session after either switch.
+
 ## Update claude's runtime image
 
-A PR that changes `images/muse-runtime/`, `go.mod` or `go.sum` runs workflow `muse-image`: build,
-offline `go vet`/`go test` inside the image, push to GHCR. Copy the digest from the job summary into
-Harness `kagent-go` in `agents/harness.yaml` in the same PR. After merge:
+A PR that changes `images/muse-runtime/`, `images/claude-runtime/`, `go.mod` or `go.sum` runs workflow
+`runtime-images`: build, offline `go vet`/`go test` inside each image, push to GHCR. Copy the digests
+from the job summary into Harnesses `kagent-go` and `claude-code` in `agents/harness.yaml` in the same
+PR. After merge:
 
 ```bash
 kubectl apply -f agents/harness.yaml
