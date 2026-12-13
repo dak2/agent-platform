@@ -19,7 +19,6 @@ NS=kagent
 PROM="/api/v1/namespaces/telemetry/services/http:kube-prometheus-stack-prometheus:9090/proxy"
 TEMPO="/api/v1/namespaces/telemetry/services/http:tempo:3100/proxy"
 MCP_URL="${KAGENT_MCP_URL:-http://127.0.0.1:8083/mcp}"
-STATE="${XDG_STATE_HOME:-$HOME/.local/state}/agent-platform"
 REPORT="$STATE/doctor-$(date +%Y%m%d-%H%M%S).md"
 
 rows=(); fails=0
