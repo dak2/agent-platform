@@ -18,7 +18,7 @@ GitHub ──────┘   (JSONL)   (repeats    loop: claude, └─ human 
  fixes, closes, reverts
 ```
 
-`scripts/harness-loop.sh` runs one pass; `systemd/harness-loop.timer` runs it hourly.
+`scripts/harness-loop.sh` runs one pass; `systemd/harness-loop.timer` runs it every 12 hours.
 Eval results are cached per (eval set, SHA), so a pass with no new commits runs no eval.
 
 | Stage | Command | What |

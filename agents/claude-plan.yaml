@@ -1,0 +1,19 @@
+# Claude plan token for claude and claude-reviewer (Harness claude-code); 04 applies it only with CLAUDE_CODE_OAUTH_TOKEN.
+# Not in the sandbox: the gateway swaps the placeholder bearer that Claude Code sends for the token.
+# Not x-api-key: that header is the ModelConfig's own binding, and Claude Code does not send it on a plan token.
+#   https://github.com/kagent-dev/kagent/blob/v1.0.1/docs/architecture/egress-policies.md#call-an-api-with-a-credential
+#   https://code.claude.com/docs/en/authentication#generate-a-long-lived-token
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: claude-plan
+  namespace: kagent
+spec:
+  destinations:
+    - origin: https://api.anthropic.com
+      authentication:
+        header: Authorization
+        prefix: "Bearer "
+        secretKeyRef:
+          name: claude-plan
+          key: token

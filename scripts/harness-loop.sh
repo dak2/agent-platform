@@ -16,7 +16,7 @@ exec 9>"$WORK/lock"
 # Not wait: a second pass would eval and merge the same PRs twice.
 flock -n 9 || { echo "harness loop already running"; exit 0; }
 
-# Not run past the daily cap: every pass spends on propose and eval, and an hourly timer would repeat it.
+# Not run past the daily cap: every pass spends on propose and eval, and the timer would repeat it.
 # Not on unknown spend either: spend.sh exits 1 then, and so does the pass (fail closed).
 over_budget() {
   local rc=0
@@ -56,7 +56,7 @@ log "propose fixes for recurring failures"
 
 run_eval() { # dir out sha
   local c="$WORK/cache/$JUDGE_ID-$3.json"
-  # Not re-run a seen SHA: passes run hourly, and each eval costs model calls.
+  # Not re-run a seen SHA: passes repeat on a timer, and each eval costs model calls.
   if [[ ! -s "$c" ]]; then
     # Not the PR's eval/run: a PR could rewrite its own judge. Always run the copy taken from main.
     # Not inherit stdin: it is the PR list, and a judge reading stdin would swallow the remaining PRs.
