@@ -10,19 +10,23 @@ import (
 	"time"
 
 	"github.com/dak2/agent-platform/internal/ci"
+	"github.com/dak2/agent-platform/internal/codex"
 	"github.com/dak2/agent-platform/internal/factory"
 	"github.com/dak2/agent-platform/internal/kagent"
 )
 
-type call struct{ agent, session, msg string }
+type call struct {
+	agent, session, msg string
+	commit              bool
+}
 
 type fakeAgents struct {
 	replies map[string][]string
 	calls   []call
 }
 
-func (f *fakeAgents) Invoke(_ context.Context, agent, session, msg string) (kagent.Reply, error) {
-	f.calls = append(f.calls, call{agent, session, msg})
+func (f *fakeAgents) Invoke(ctx context.Context, agent, session, msg string) (kagent.Reply, error) {
+	f.calls = append(f.calls, call{agent, session, msg, codex.CommitAllowed(ctx)})
 	q := f.replies[agent]
 	if len(q) == 0 {
 		return kagent.Reply{}, fmt.Errorf("no scripted reply for %s", agent)
@@ -72,6 +76,10 @@ func (f *fakeCI) Head(_ context.Context, branch string) (string, error) {
 		return f.head, nil
 	}
 	return sha, nil
+}
+
+func (f *fakeCI) Diff(_ context.Context, base, sha string) (string, error) {
+	return "diff --git a/a.go b/a.go\n+added", nil
 }
 
 // Not step in Head: openPR reads the head too, and that is not a new push.
@@ -145,97 +153,97 @@ func TestLoopScenarios(t *testing.T) {
 	}{
 		{
 			name:    "happy path",
-			replies: map[string][]string{"claude": {"design", push, pr}, "grok-bot": {approve}, "gemini": {approve}, "claude-reviewer": {approve}},
+			replies: map[string][]string{"claude": {"design"}, "codex": {push, pr}, "grok-bot": {approve}, "gemini": {approve}, "claude-reviewer": {approve}},
 			ci:      []string{"pass"},
 			outcome: OutcomePROpened,
-			agents:  "claude claude grok-bot gemini claude-reviewer claude",
+			agents:  "claude codex grok-bot gemini claude-reviewer codex",
 		},
 		{
 			name:    "CI fails once",
-			replies: map[string][]string{"claude": {"design", push, push, pr}, "grok-bot": {approve}, "gemini": {approve}, "claude-reviewer": {approve}},
+			replies: map[string][]string{"claude": {"design"}, "codex": {push, push, pr}, "grok-bot": {approve}, "gemini": {approve}, "claude-reviewer": {approve}},
 			ci:      []string{"fail", "pass"},
 			outcome: OutcomePROpened, rounds: 1,
-			agents: "claude claude claude grok-bot gemini claude-reviewer claude",
+			agents: "claude codex codex grok-bot gemini claude-reviewer codex",
 		},
 		{
 			name:    "review rejects once",
-			replies: map[string][]string{"claude": {"design", push, push, pr}, "grok-bot": {reject, approve}, "gemini": {approve, approve}, "claude-reviewer": {approve, approve}},
+			replies: map[string][]string{"claude": {"design"}, "codex": {push, push, pr}, "grok-bot": {reject, approve}, "gemini": {approve, approve}, "claude-reviewer": {approve, approve}},
 			ci:      []string{"pass", "pass"},
 			outcome: OutcomePROpened, rounds: 1,
-			agents: "claude claude grok-bot gemini claude-reviewer claude grok-bot gemini claude-reviewer claude",
+			agents: "claude codex grok-bot gemini claude-reviewer codex grok-bot gemini claude-reviewer codex",
 		},
 		{
 			name:    "review rejects forever",
-			replies: map[string][]string{"claude": append([]string{"design"}, rep(push, 9)...), "grok-bot": rep(reject, 9), "gemini": rep(approve, 9), "claude-reviewer": rep(approve, 9)},
+			replies: map[string][]string{"claude": {"design"}, "codex": rep(push, 9), "grok-bot": rep(reject, 9), "gemini": rep(approve, 9), "claude-reviewer": rep(approve, 9)},
 			ci:      rep("pass", 9),
 			outcome: OutcomeEscalated, rounds: 3,
-			agents: "claude claude grok-bot gemini claude-reviewer claude grok-bot gemini claude-reviewer claude grok-bot gemini claude-reviewer claude grok-bot gemini claude-reviewer",
+			agents: "claude codex grok-bot gemini claude-reviewer codex grok-bot gemini claude-reviewer codex grok-bot gemini claude-reviewer codex grok-bot gemini claude-reviewer",
 		},
 		{
 			name:    "CI fails forever",
-			replies: map[string][]string{"claude": append([]string{"design"}, rep(push, 9)...)},
+			replies: map[string][]string{"claude": {"design"}, "codex": rep(push, 9)},
 			ci:      rep("fail", 9),
 			outcome: OutcomeEscalated, rounds: 3,
-			agents: "claude claude claude claude claude",
+			agents: "claude codex codex codex codex",
 			reason: "CI still fails",
 		},
 		{
 			name:    "self-reported pass is not a push",
 			replies: map[string][]string{"claude": {"design", `{"tests":"pass","summary":"ok"}`}},
 			outcome: OutcomeEscalated,
-			agents:  "claude claude",
+			agents:  "claude codex",
 		},
 		{
 			name:    "CI never reports",
-			replies: map[string][]string{"claude": {"design", push}},
+			replies: map[string][]string{"claude": {"design"}, "codex": {push}},
 			outcome: OutcomeEscalated,
-			agents:  "claude claude",
+			agents:  "claude codex",
 			reason:  "no CI result",
 		},
 		{
 			name:    "CI cancelled",
-			replies: map[string][]string{"claude": {"design", push}},
+			replies: map[string][]string{"claude": {"design"}, "codex": {push}},
 			ci:      []string{"cancelled"},
 			outcome: OutcomeEscalated,
-			agents:  "claude claude",
+			agents:  "claude codex",
 			reason:  "concluded cancelled",
 		},
 		{
 			name:    "branch changes the workflow",
-			replies: map[string][]string{"claude": {"design", push}},
+			replies: map[string][]string{"claude": {"design"}, "codex": {push}},
 			ci:      []string{"workflow"},
 			outcome: OutcomeEscalated,
-			agents:  "claude claude",
+			agents:  "claude codex",
 			reason:  ".github/workflows/ci.yml",
 		},
 		{
 			name:    "reported SHA is not the branch head",
-			replies: map[string][]string{"claude": {"design", push}},
+			replies: map[string][]string{"claude": {"design"}, "codex": {push}},
 			ci:      []string{"pass"},
 			head:    strings.Repeat("b", 40),
 			outcome: OutcomeEscalated,
-			agents:  "claude claude",
-			reason:  "claude reported",
+			agents:  "claude codex",
+			reason:  "codex reported",
 		},
 		{
 			name:    "agent error",
-			replies: map[string][]string{"claude": {"design", "ERR"}},
+			replies: map[string][]string{"claude": {"design"}, "codex": {"ERR"}},
 			outcome: OutcomeEscalated,
-			agents:  "claude claude",
+			agents:  "claude codex",
 			reason:  "timeout",
 		},
 		{
 			name:    "unparsable report",
-			replies: map[string][]string{"claude": {"design", "I think it works"}},
+			replies: map[string][]string{"claude": {"design"}, "codex": {"I think it works"}},
 			outcome: OutcomeEscalated,
-			agents:  "claude claude",
+			agents:  "claude codex",
 		},
 		{
 			name:    "grok-bot fails, other reviewers not asked",
-			replies: map[string][]string{"claude": {"design", push}, "grok-bot": {"ERR"}},
+			replies: map[string][]string{"claude": {"design"}, "codex": {push}, "grok-bot": {"ERR"}},
 			ci:      []string{"pass"},
 			outcome: OutcomeEscalated,
-			agents:  "claude claude grok-bot",
+			agents:  "claude codex grok-bot",
 		},
 		{
 			name:    "empty design",
@@ -277,11 +285,11 @@ func TestLoopScenarios(t *testing.T) {
 
 func TestLoopDetails(t *testing.T) {
 	f := &fakeAgents{replies: map[string][]string{
-		"claude": {"the design", push, push, push, pr}, "grok-bot": {reject, approve},
+		"claude": {"the design"}, "codex": {push, push, push, pr}, "grok-bot": {reject, approve},
 		"gemini": {approve, approve}, "claude-reviewer": {approve, approve},
 	}}
 	c := &fakeCI{verdicts: []string{"fail", "pass", "pass"}}
-	res := (&Runner{Agents: f, CI: c, CIPoll: time.Millisecond, Repo: "o/r"}).Run(context.Background(), factory.KindBuild, "add a flag")
+	res := (&Runner{Agents: f, CI: c, CIPoll: time.Millisecond}).Run(context.Background(), factory.KindBuild, "add a flag")
 	if res.Outcome != OutcomePROpened || res.PR != "https://github.com/dak2/x/pull/7" || len(res.Findings) != 0 {
 		t.Fatalf("got %+v", res)
 	}
@@ -292,19 +300,28 @@ func TestLoopDetails(t *testing.T) {
 		}
 		seen[c.agent] = true
 	}
-	if !strings.Contains(f.calls[1].msg, "clone https://github.com/o/r.git") || !strings.Contains(f.calls[1].msg, "origin/main") {
-		t.Error("implement prompt lacks the repo to clone")
+	if !strings.Contains(f.calls[1].msg, "origin/main") {
+		t.Error("implement prompt lacks the base")
 	}
-	if !strings.Contains(f.calls[1].msg, "the design") || !strings.Contains(f.calls[1].msg, `"sha"`) {
-		t.Error("implement prompt lacks design or push protocol")
+	if !strings.Contains(f.calls[1].msg, "the design") || !strings.Contains(f.calls[1].msg, `"commit"`) {
+		t.Error("implement prompt lacks design or commit protocol")
 	}
 	ciFix := f.calls[2]
-	if ciFix.agent != "claude" || !strings.Contains(ciFix.msg, "--- FAIL: TestX") || strings.Contains(ciFix.msg, "2026-12-06T") {
+	if ciFix.agent != "codex" || !strings.Contains(ciFix.msg, "--- FAIL: TestX") || strings.Contains(ciFix.msg, "2026-12-06T") {
 		t.Errorf("fix prompt lacks clean CI log: %+v", ciFix)
 	}
 	reviewFix := f.calls[6]
-	if reviewFix.agent != "claude" || !strings.Contains(reviewFix.msg, "grok-bot: off by one") || strings.Contains(reviewFix.msg, "TestX") {
+	if reviewFix.agent != "codex" || !strings.Contains(reviewFix.msg, "grok-bot: off by one") || strings.Contains(reviewFix.msg, "TestX") {
 		t.Errorf("review fix prompt: %+v", reviewFix)
+	}
+	if rv := f.calls[3]; rv.agent != "grok-bot" || !strings.Contains(rv.msg, "+added") || !strings.Contains(rv.msg, "main..."+sha) {
+		t.Errorf("review prompt lacks the diff: %+v", rv)
+	}
+	for i, c := range f.calls {
+		// Not the open-pr turn: only implement and fix may commit (calls 1, 2 and 6 here).
+		if want := i == 1 || i == 2 || i == 6; c.commit != want {
+			t.Errorf("call %d (%s): commit allowed = %v", i, c.agent, c.commit)
+		}
 	}
 	if last := f.calls[len(f.calls)-1]; !strings.Contains(last.msg, "for feat/x against main") {
 		t.Errorf("open-pr prompt lacks branch: %q", last.msg)
@@ -322,13 +339,13 @@ func TestLoopDetails(t *testing.T) {
 		t.Errorf("ci trace: %v", ciSteps)
 	}
 	sigs := Signals(res, "run:1", time.Unix(0, 0))
-	if len(sigs) != 2 || sigs[0].Agent != "claude" || sigs[0].Step != "ci" {
+	if len(sigs) != 2 || sigs[0].Agent != "codex" || sigs[0].Step != "ci" {
 		t.Errorf("signals: %+v", sigs)
 	}
 }
 
 func TestLoopWithoutCI(t *testing.T) {
-	f := &fakeAgents{replies: map[string][]string{"claude": {"design", push}}}
+	f := &fakeAgents{replies: map[string][]string{"claude": {"design"}, "codex": {push}}}
 	res := (&Runner{Agents: f}).Run(context.Background(), factory.KindBuild, "add a flag")
 	if res.Outcome != OutcomeEscalated || !strings.Contains(res.Reason, "no CI configured") {
 		t.Errorf("got %s (%s)", res.Outcome, res.Reason)
@@ -362,15 +379,15 @@ func TestOneShotAndHuman(t *testing.T) {
 }
 
 func TestLoopActiveReviewers(t *testing.T) {
-	f := &fakeAgents{replies: map[string][]string{"claude": {"design", push, pr}, "gemini": {approve}, "claude-reviewer": {approve}}}
+	f := &fakeAgents{replies: map[string][]string{"claude": {"design"}, "codex": {push, pr}, "gemini": {approve}, "claude-reviewer": {approve}}}
 	r := &Runner{Agents: f, CI: &fakeCI{verdicts: []string{"pass"}}, CIPoll: time.Millisecond,
 		Reviewers: []factory.Agent{factory.Gemini, factory.ClaudeReviewer}}
 	res := r.Run(context.Background(), factory.KindBuild, "add a flag")
-	if res.Outcome != OutcomePROpened || strings.Join(f.agents(), " ") != "claude claude gemini claude-reviewer claude" {
+	if res.Outcome != OutcomePROpened || strings.Join(f.agents(), " ") != "claude codex gemini claude-reviewer codex" {
 		t.Errorf("got %s, calls %v", res.Outcome, f.agents())
 	}
 
-	f = &fakeAgents{replies: map[string][]string{"claude": {"design", push, pr}}}
+	f = &fakeAgents{replies: map[string][]string{"claude": {"design"}, "codex": {push, pr}}}
 	r = &Runner{Agents: f, CI: &fakeCI{verdicts: []string{"pass"}}, CIPoll: time.Millisecond, Reviewers: []factory.Agent{}}
 	if res := r.Run(context.Background(), factory.KindBuild, "add a flag"); res.Outcome != OutcomeEscalated || !strings.Contains(res.Reason, "reviewers") {
 		t.Errorf("no reviewers: got %s (%s)", res.Outcome, res.Reason)
@@ -391,7 +408,7 @@ func (m *movedCI) Head(ctx context.Context, branch string) (string, error) {
 }
 
 func TestOpenPRRefusesMovedBranch(t *testing.T) {
-	f := &fakeAgents{replies: map[string][]string{"claude": {"design", push, pr}, "grok-bot": {approve}, "gemini": {approve}, "claude-reviewer": {approve}}}
+	f := &fakeAgents{replies: map[string][]string{"claude": {"design"}, "codex": {push, pr}, "grok-bot": {approve}, "gemini": {approve}, "claude-reviewer": {approve}}}
 	c := &movedCI{fakeCI: &fakeCI{verdicts: []string{"pass"}}}
 	res := (&Runner{Agents: f, CI: c, CIPoll: time.Millisecond}).Run(context.Background(), factory.KindBuild, "add a flag")
 	if res.Outcome != OutcomeEscalated || !strings.Contains(res.Reason, "moved") || len(c.opened) != 0 {
@@ -400,7 +417,7 @@ func TestOpenPRRefusesMovedBranch(t *testing.T) {
 }
 
 func TestOpenPRClosesRacedBranch(t *testing.T) {
-	f := &fakeAgents{replies: map[string][]string{"claude": {"design", push, pr}, "grok-bot": {approve}, "gemini": {approve}, "claude-reviewer": {approve}}}
+	f := &fakeAgents{replies: map[string][]string{"claude": {"design"}, "codex": {push, pr}, "grok-bot": {approve}, "gemini": {approve}, "claude-reviewer": {approve}}}
 	c := &fakeCI{verdicts: []string{"pass"}, prSHA: strings.Repeat("c", 40)}
 	res := (&Runner{Agents: f, CI: c, CIPoll: time.Millisecond}).Run(context.Background(), factory.KindBuild, "add a flag")
 	if res.Outcome != OutcomeEscalated || !strings.Contains(res.Reason, "closed it") || len(c.closed) != 1 || c.closed[0] != 7 {

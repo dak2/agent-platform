@@ -28,7 +28,7 @@ func TestP6RouteTotal(t *testing.T) {
 
 func TestRouteTable(t *testing.T) {
 	want := map[Kind]Target{
-		KindBuild:    {Agent: Claude, Loop: true},
+		KindBuild:    {Agent: Codex, Loop: true},
 		KindDesign:   {Agent: Claude},
 		KindReview:   {Agent: ClaudeReviewer},
 		KindResearch: {Agent: Gemini},
@@ -44,7 +44,7 @@ func TestRouteTable(t *testing.T) {
 }
 
 func TestStepAgent(t *testing.T) {
-	want := map[Step]Agent{StepDesign: Claude, StepImplement: Claude, StepFix: Claude, StepOpenPR: Claude}
+	want := map[Step]Agent{StepDesign: Claude, StepImplement: Codex, StepFix: Codex, StepOpenPR: Codex}
 	for s := StepDesign; s <= StepEscalated; s++ {
 		a, ok := StepAgent(s)
 		if w, has := want[s]; ok != has || a != w {

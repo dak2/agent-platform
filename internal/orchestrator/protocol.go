@@ -46,7 +46,7 @@ func pushEvent(text, base string) (factory.Event, pushReport) {
 	if !lastJSONLine(text, &r) || !shaRe.MatchString(r.SHA) || !branchRe.MatchString(r.Branch) {
 		return factory.EvFailed, pushReport{}
 	}
-	// Not accept the base branch: CI on main says nothing about claude's change.
+	// Not accept the base branch: CI on main says nothing about the implementer's change.
 	if r.Branch == base {
 		return factory.EvFailed, pushReport{}
 	}
@@ -63,7 +63,7 @@ func reviewEvent(text string) (factory.Event, []string) {
 		return factory.EvApproved, nil
 	case "reject":
 		if len(r.Findings) == 0 {
-			// Not accept a reject with no findings: claude would have nothing to fix.
+			// Not accept a reject with no findings: the implementer would have nothing to fix.
 			return factory.EvFailed, nil
 		}
 		return factory.EvRejected, r.Findings
@@ -76,7 +76,7 @@ const maxTitle = 256
 // Not a free-form line: scripts/harness-loop.sh merges a PR only when its last trailer is the head SHA.
 const ReviewedSHATrailer = "Reviewed-SHA: "
 
-// Not keep claude's own trailer lines: a forged one would name a SHA nobody reviewed.
+// Not keep the implementer's own trailer lines: a forged one would name a SHA nobody reviewed.
 func withReviewedSHA(body, sha string) string {
 	var keep []string
 	for _, l := range strings.Split(body, "\n") {
@@ -99,17 +99,18 @@ func prEvent(text string) (factory.Event, prReport) {
 	return factory.EvDone, r
 }
 
-const pushFooter = `Commit, then push the branch to origin. Do not open a pull request. Do not change .github/: CI results for such branches are not trusted.
+// Not "commit and push": codex's sandbox cannot write .git or reach the network; its runner does both (internal/codex).
+const commitFooter = `Edit files only. Do not commit, push or change .github/: the runner commits your edits and pushes them, and CI results for .github/ changes are not trusted.
+The sandbox has no network; Go modules are already downloaded. Run scripts/check.sh before you finish.
 GitHub Actions runs the tests on the pushed commit; failures come back to you.
-End your reply with exactly one JSON line: {"branch":"<branch>","sha":"<full 40-char SHA of the pushed commit>"}`
+End your reply with exactly one JSON line: {"commit":"<subject, under 72 chars>\n\n<why, one or two lines>"}`
 
 func designPrompt(task string) string {
 	return fmt.Sprintf("Write a short design for this task: goal, files to change, tests to add, risks.\n\nTask:\n%s", task)
 }
 
-func implementPrompt(repo, base, task, design string) string {
-	return fmt.Sprintf(`Implement this task with tests on a new feat/<slug> branch.
-Work in /data/workspace/%[1]s: clone https://github.com/%[1]s.git there if missing, then fetch origin and branch from origin/%[2]s.
+func implementPrompt(base, task, design string) string {
+	return fmt.Sprintf(`Implement this task with tests. The current directory is a fresh clone on a new branch from origin/%s.
 
 Task:
 %s
@@ -117,16 +118,16 @@ Task:
 Design:
 %s
 
-%[5]s`, repo, base, task, design, pushFooter)
+%s`, base, task, design, commitFooter)
 }
 
 func fixPrompt(findings []string) string {
-	return fmt.Sprintf(`Fix these findings on the same branch.
+	return fmt.Sprintf(`Fix these findings in the same working tree.
 
 Findings:
 - %s
 
-%s`, strings.Join(findings, "\n- "), pushFooter)
+%s`, strings.Join(findings, "\n- "), commitFooter)
 }
 
 func reviewPrompt(reviewer factory.Agent, task, design, work string) string {
@@ -150,15 +151,15 @@ End your reply with exactly one JSON line: {"verdict":"approve"|"reject","findin
 }
 
 func openPRPrompt(branch, base string) string {
-	// Not claude opening it: its GitHub token can only push, so it cannot open or merge PRs.
-	return fmt.Sprintf(`Write the pull request for %s against %s. Do not push new commits; the orchestrator opens the PR.
+	// Not codex's runner opening it: its GitHub token can only push, so it cannot open or merge PRs.
+	return fmt.Sprintf(`Write the pull request for %s against %s. Do not edit files; the orchestrator opens the PR.
 Title: one line, under 72 characters, says what the change does.
 Body in English Markdown with these sections: ## Why, ## What, ## Checked, ## Out of scope. Be brief.
 End your reply with exactly one JSON line: {"title":"<title>","body":"<body, newlines as \\n>"}`, branch, base)
 }
 
 func ciFinding(name, excerpt string) string {
-	// Not raw text in the list: the log is output of claude's code, so fence it as data.
+	// Not raw text in the list: the log is output of codex's code, so fence it as data.
 	return fmt.Sprintf("CI check %q failed. Log tail:\n```\n%s\n```", name, strings.ReplaceAll(excerpt, "```", "'''"))
 }
 

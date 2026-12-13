@@ -23,7 +23,7 @@ generated config as written; that is the trusted base.
 | P2 | Protected changes need a human | A PR touching permissions, the eval set, the merge policy or `spec/` is never auto-merged, by any path |
 | P3 | No self-relaxation | Follows from P2: the loop cannot change its own pass criteria or rules |
 | P4 | Auto-merge never lowers score | Auto-merge only if `scoreAfter ≥ scoreBefore` |
-| P5 | Push is claude only | Only claude, invoked as a root agent, holds GitHub write; a subAgent hand-off never widens permissions (subAgents share the parent's Actor and egress, so claude reached through the router has none) |
+| P5 | Push is the implementer's runner only | Only codex's host runner holds GitHub write, after the implement or fix step; no kagent agent has it, so no hand-off can widen permissions |
 | P6 | Routing is total | Every request goes to exactly one agent or back to a human |
 | P7 | Remote commands are owner-only | Intake (`internal/intake`, remote commands from Slack, web, voice) denies anyone not on the owner list (an empty list denies all); a voice command that starts a loop (`build`) needs a confirm; merge and release are never commands |
 

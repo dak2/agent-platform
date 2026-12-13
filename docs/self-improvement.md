@@ -11,8 +11,8 @@ Two loops:
 ## Inner loop (per task)
 
 ```
-claude design → claude implement → claude run tests ─fail→ claude fix ─┐
-                                        │ pass                         │ (max 3)
+claude design → codex implement → CI tests ─fail→ codex fix ─┐
+                                        │ pass               │ (max 3)
                                         ▼                              │
              grok-bot critique + gemini and claude-reviewer review ─reject┘
                                       │ approve
@@ -20,11 +20,11 @@ claude design → claude implement → claude run tests ─fail→ claude fix �
                                    open PR
 ```
 
-- claude works in its Session's `/data/workspace` on a `feat/<slug>` branch and runs the tests itself.
-- grok-bot, gemini or claude-reviewer can send work back with concrete findings. claude never reviews its own change.
+- codex works in its own clone on the host on a `feat/codex-<id>` branch and runs the tests itself; CI decides.
+- grok-bot, gemini or claude-reviewer can send work back with concrete findings. Neither codex nor claude reviews.
 - Pass criteria: tests green, no blocking finding from any reviewer.
 - Cap: 3 fix rounds. On the cap, stop and hand the branch and the open findings to a human.
-- conductor keeps one claude `session_id` per task so fixes reuse the clone.
+- The orchestrator keeps one codex session per task so fixes reuse the clone and the Codex thread.
 
 Gap today: conductor calls each member once and merges the answers. There is no test run and
 no send-back. claude's sandbox runs Go tests on the `kagent-go` Harness image (**Unverified** on

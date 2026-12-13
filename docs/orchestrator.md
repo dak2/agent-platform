@@ -29,20 +29,20 @@ Keep `factory` free of I/O and time. `spec_test.go` replays vectors from the Lea
 ## Inner loop
 
 ```
-design(claude) → implement(claude) → ci(GitHub Actions) ─fail→ fix(claude) → ci ─┐  max 3 fix rounds,
-                                         │ pass                                 │  then escalate
-                                         ▼                                      │
-               review(grok-bot, gemini, claude-reviewer) ─reject───────────────┘
-                                         │ all approve
-                                         ▼
-                     open-pr(claude writes, orchestrator opens) → pr-opened
+design(claude) → implement(codex) → ci(GitHub Actions) ─fail→ fix(codex) → ci ─┐  max 3 fix rounds,
+                                        │ pass                                 │  then escalate
+                                        ▼                                      │
+               review(grok-bot, gemini, claude-reviewer) ─reject──────────────┘
+                                        │ all approve
+                                        ▼
+                     open-pr(codex writes, orchestrator opens) → pr-opened
 ```
 
 - A failed CI run or a rejected review uses one fix round.
 - Any agent error, timeout, unparsable reply or unexpected event escalates. No retries.
-- One kagent session per agent per task, so claude keeps its design and clone, and reviewers keep context.
-- The author never reviews: claude writes; grok-bot, gemini and claude-reviewer review (`factory.Reviewers`, tested).
-  claude-reviewer runs the same model as a separate agent, so it has its own session and never sees claude's reasoning.
+- One session per agent per task: codex keeps its clone and Codex thread, reviewers keep context.
+- The author never reviews: codex writes, claude designs; grok-bot, gemini and claude-reviewer review (`factory.Reviewers`, tested).
+  claude-reviewer runs claude's model as a separate agent, so it never sees claude's reasoning.
 - Only deployed reviewers run (`list_agents`; grok-bot is absent without `XAI_API_KEY`). Fewer than `factory.MinReviewers` (2) stops `run`/`propose` before any call.
 
 ## Reply protocol
@@ -51,14 +51,14 @@ Control reads only the last JSON line of a reply, never free text.
 
 | Step | Agent ends its reply with |
 |---|---|
-| implement, fix | `{"branch":"feat/...","sha":"<40-hex pushed commit>"}` |
-| review | `{"verdict":"approve"\|"reject","findings":["..."]}` (reject needs findings) |
+| implement, fix | codex: `{"commit":"<message>"}`; its runner commits, pushes and turns it into `{"branch":"feat/codex-...","sha":"<40-hex>"}` |
+| review | `{"verdict":"approve"\|"reject","findings":["..."]}` (reject needs findings). Input: task, design, codex's report and commit message, and the `main...sha` diff from GitHub (first 60 KB, marked if cut) |
 | open-pr | `{"title":"...","body":"..."}`; the orchestrator opens the PR if the branch head is still the reviewed SHA |
 
 ## CI step
 
-claude runs the checks in its sandbox (Harness `kagent-go`) for fast feedback, but its report is never trusted for them.
-claude commits and pushes; the orchestrator reads GitHub Actions for that commit
+codex runs the checks in its sandbox for fast feedback, but its report is never trusted for them.
+Its runner commits and pushes; the orchestrator reads GitHub Actions for that commit
 (`.github/workflows/ci.yml`, job `test`, which runs `scripts/check.sh`).
 
 1. The branch head on GitHub must equal the reported SHA, and the branch must not be the base (`main`).
@@ -68,7 +68,7 @@ claude commits and pushes; the orchestrator reads GitHub Actions for that commit
 | CI result | Loop |
 |---|---|
 | all `success` | review |
-| any `failure` / `timed_out` | fix round; claude gets the last 80 log lines (max 6 KB, fenced) |
+| any `failure` / `timed_out` | fix round; codex gets the last 80 log lines (max 6 KB, fenced) |
 | `cancelled`, `skipped`, other; `.github/` changed; SHA mismatch; no result in time; API error | escalate |
 
 Checked on GitHub 2026-12-06 (PR #12): job `test` shows as check run `test` (one per push and pull_request event), and its check-run id fetches the job log.
@@ -78,20 +78,38 @@ Needs a host token that reads checks, Actions logs and contents and opens PRs (`
 
 | Who | Token | Can |
 |---|---|---|
-| claude (sandbox) | `GITHUB_PUSH_TOKEN`: fine-grained PAT, this repo, Contents read/write | clone, fetch, push any branch but `main` (the prompt limits it to `feat/*`). Injected by the egress gateway (`agents/github-push.yaml`); never in the sandbox |
+| codex's runner (host) | `GITHUB_PUSH_TOKEN`: fine-grained PAT, this repo, Contents read/write | clone, push `feat/codex-*` (no force). Only host git gets it, through `GIT_CONFIG_*` env; never Codex or its sandbox |
 | orchestrator (host) | `GITHUB_TOKEN` | read CI, open the PR |
 | human | own login | merge |
 
-claude's token has no Pull requests or Workflows permission, so it cannot open or merge PRs or push `.github/workflows/`.
-The ruleset blocks pushes to `main` (bypass is PR-only).
-Anything that invokes Agent `claude` directly (orchestrator, conductor's `invoke_agent`, kagent-chat) can make it push; claude as router's subAgent cannot.
+The push token has no Pull requests or Workflows permission, so it cannot open or merge PRs or push `.github/workflows/`.
+The ruleset blocks pushes to `main` (bypass is PR-only). No kagent agent holds GitHub write (P5).
 
-The PAT acts as dak2, so GitHub cannot tell claude's pushes from yours. A misled claude can push to or delete other branches,
-including an open PR's, and can push to its own PR after review. So:
+The PAT acts as dak2, so GitHub cannot tell the runner's pushes from yours. The runner pushes only its own branch,
+but the PAT itself could push anywhere but `main`. So:
 
 - The orchestrator ends each PR body with `Reviewed-SHA: <sha>`, and closes a PR whose head moved while it was opened.
 - `scripts/harness-loop.sh` merges only when that trailer equals the PR head.
 - Before a manual merge, check the head matches `Reviewed-SHA` and no one else's branch changed.
+
+## codex on the host
+
+kagent 1.0.1's `codex` Harness takes only an API key, so `internal/codex` runs the unmodified Codex CLI on the host
+with its own ChatGPT login (`FACTORY_CODEX_HOME`, default `~/.local/state/agent-platform/codex-home`).
+OpenAI documents this for trusted private automation only: never for public repos, one `auth.json` per runner.
+https://learn.chatgpt.com/docs/auth/ci-cd-auth
+
+- One clone per session (`codex-work/<id>/repo`), branch `feat/codex-<id>` from `origin/main`; fix rounds resume the Codex thread.
+- `go mod download` runs on the host first into `codex-work/<id>/cache` (beside the clone, so `scripts/check.sh` never scans it); Codex then runs offline (`GOPROXY=off`) and may write only there and in the clone.
+- Profile `factory` (written each call): ChatGPT login only, `approval_policy = "never"`, `:workspace` permissions with
+  `CODEX_HOME` denied and network off. Codex itself (not its commands) reaches OpenAI.
+- Codex gets a minimal environment (no GitHub or API tokens) and cannot write `.git`; the runner commits as `codex (factory)`.
+- The runner refuses a reply or diff that contains a token from `auth.json` or the push token, edits without a commit line,
+  and a commit line outside implement and fix (the orchestrator marks those turns; open-pr must not move the reviewed SHA).
+- One run at a time also bounds waiting: a run queued behind another gives up at its own timeout.
+- One run at a time (`flock` on `codex-home/factory.lock`): concurrent refreshes would rotate the token away.
+- `orchestrator codex-check` (doctor 20) checks the login and that the sandbox writes the clone and cache but denies `auth.json` and network, without a model call. A probe that hangs fails as "not verified", never as denied.
+- Plan limits: Codex usage counts against the ChatGPT plan. A limit hit fails the step and escalates; spend.sh does not count it.
 
 A bot account or GitHub App plus a branch ruleset would enforce `feat/*`; not done yet (decision #40).
 GitHub-hosted runners only: the repo goes public, and a self-hosted runner would run fork PRs on the desktop.

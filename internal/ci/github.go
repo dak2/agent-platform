@@ -57,6 +57,19 @@ func (g *GitHub) Changed(ctx context.Context, base, sha string) ([]string, error
 	return out, nil
 }
 
+// Not the implementer's summary: reviewers must see what was pushed, and they have no clone or GitHub access.
+// https://docs.github.com/en/rest/commits/commits#compare-two-commits
+func (g *GitHub) Diff(ctx context.Context, base, sha string) (string, error) {
+	resp, err := g.request(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/compare/%s...%s", g.Repo, escapeRef(base), sha),
+		"application/vnd.github.diff", nil, http.StatusOK)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	return string(b), err
+}
+
 func (g *GitHub) Checks(ctx context.Context, sha string) ([]factory.Check, error) {
 	var out []factory.Check
 	for page := 1; ; page++ {
@@ -175,6 +188,10 @@ func (g *GitHub) do(ctx context.Context, path string) (*http.Response, error) {
 }
 
 func (g *GitHub) send(ctx context.Context, method, path string, body []byte, want int) (*http.Response, error) {
+	return g.request(ctx, method, path, "application/vnd.github+json", body, want)
+}
+
+func (g *GitHub) request(ctx context.Context, method, path, accept string, body []byte, want int) (*http.Response, error) {
 	var rd io.Reader
 	if body != nil {
 		rd = bytes.NewReader(body)
@@ -186,7 +203,7 @@ func (g *GitHub) send(ctx context.Context, method, path string, body []byte, wan
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("Accept", accept)
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	if g.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+g.Token)

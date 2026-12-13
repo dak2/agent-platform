@@ -11,7 +11,7 @@ for a in "${SKIP[@]}"; do
 done
 ORCH_MODEL="$(orchestrator_model)"
 [[ $ORCH_MODEL == muse ]] \
-  || echo "!! META_MODEL_API_KEY is empty in .env: conductor and router run on claude instead of muse. Fill it in and rerun 04 to switch." >&2
+  || echo "!! META_MODEL_API_KEY is empty in .env: conductor and router run on gemini instead of muse. Fill it in and rerun 04 to switch." >&2
 skip_json="$(printf '%s\n' "${SKIP[@]}" | jq -R 'select(. != "")' | jq -sc .)"
 
 # claude and claude-reviewer run on the Claude plan when .env has CLAUDE_CODE_OAUTH_TOKEN, else on the API key.
@@ -49,20 +49,11 @@ kubectl -n kagent create secret generic llm-keys \
   --from-literal=META_MODEL_API_KEY="${META_MODEL_API_KEY:-}" \
   --dry-run=client -o yaml | kubectl apply -f -
 
-# Not the raw token: git sends Basic auth, so the gateway needs base64("x-access-token:<token>").
-#   https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#using-a-personal-access-token-on-the-command-line
-if has_key GITHUB_PUSH_TOKEN; then
-  log "Storing claude's push token in Secret 'github-push'"
-  # Not --from-literal: argv is readable in /proc by any local process while kubectl runs.
-  printf 'x-access-token:%s' "$GITHUB_PUSH_TOKEN" | base64 -w0 \
-    | kubectl -n kagent create secret generic github-push --from-file=basic=/dev/stdin --dry-run=client -o yaml \
-    | kubectl apply -f -
-else
-  echo "!! GITHUB_PUSH_TOKEN is empty in .env: claude cannot reach GitHub, so build runs escalate. Fill it in and rerun 04." >&2
-  # Not left in place: a removed token must stop pushes.
-  kubectl -n kagent delete secret github-push --ignore-not-found
-fi
-kubectl apply -f "$ROOT/agents/github-push.yaml"
+# Not left from an older 04: codex's host runner pushes now, so no agent in kagent holds GitHub write (P5).
+kubectl -n kagent delete egresspolicy github-push --ignore-not-found
+kubectl -n kagent delete secret github-push --ignore-not-found
+has_key GITHUB_PUSH_TOKEN \
+  || echo "!! GITHUB_PUSH_TOKEN is empty in .env: codex's runner cannot clone or push, so build runs stop. Fill it in." >&2
 
 # Not the API key: a `claude setup-token` token bills claude's calls to the Claude plan (docs/operations.md).
 #   https://code.claude.com/docs/en/authentication#generate-a-long-lived-token
