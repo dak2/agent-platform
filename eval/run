@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
-# Usage: eval/run <checkout>. Prints {"tasks":{"<id>":true|false}} for the checkout's prompts.
-# Runs from a copy of main's eval/ (scripts/harness-loop.sh), so it takes main's tools from env.
-#   EVAL_MAIN          main worktree (scripts/sync-prompts.sh)
+# Usage: eval/run <checkout>. Prints {"tasks":{"<id>":true|false},"calls":N,"seconds":S,"usd":X|null}
+# for the checkout's prompts. Runs from a copy of main's eval/ (scripts/harness-loop.sh), so it takes main's tools from env.
+#   EVAL_MAIN          main worktree (scripts/sync-prompts.sh, scripts/spend.sh)
 #   EVAL_ORCHESTRATOR  orchestrator binary built from main
+#   EVAL_HOLDOUT       held-out task dir outside the repo (optional; without it Gate says human)
+#   EVAL_LOG           where to write failed dev-task replies (optional)
 set -euo pipefail
 dir="$(cd "${1:?checkout dir}" && pwd)"
 here="$(cd "$(dirname "$0")" && pwd)"
 : "${EVAL_MAIN:?main worktree}" "${EVAL_ORCHESTRATOR:?orchestrator built from main}"
 
-"$EVAL_ORCHESTRATOR" eval -check -tasks "$here/tasks" "$EVAL_MAIN/prompts" "$dir/prompts"
+args=(-tasks "$here/tasks")
+[[ -n "${EVAL_HOLDOUT:-}" && -d "$EVAL_HOLDOUT" ]] && args+=(-holdout "$EVAL_HOLDOUT")
+
+"$EVAL_ORCHESTRATOR" eval -check "${args[@]}" "$EVAL_MAIN/prompts" "$dir/prompts"
 
 lock="${XDG_STATE_HOME:-$HOME/.local/state}/agent-platform/prompts.lock"
 mkdir -p "$(dirname "$lock")"
@@ -17,8 +22,19 @@ exec 8>"$lock"
 flock -w "${EVAL_LOCK_WAIT:-1800}" 8 || { echo "eval/run: inner loops still running after ${EVAL_LOCK_WAIT:-1800}s" >&2; exit 1; }
 
 apply() { "$EVAL_MAIN/scripts/sync-prompts.sh" "$1" >&2; }
+# Not unknown as zero: Gate must see null and send the PR to a human.
+# Not a pipe: spend.sh prints its JSON before exiting 1 on unknown spend, and a number plus null breaks jq.
+spent() { local o; o="$("$EVAL_MAIN/scripts/spend.sh" --since "$1" 2>/dev/null)" && jq '.spend_usd' <<<"$o" || echo null; }
 # Not leave the checkout's prompts live: later inner loops would run on an unmerged PR.
 trap 'apply "$EVAL_MAIN/prompts"' EXIT
 # Not the checkout's sync script: a PR could rewrite what its own eval applies.
 apply "$dir/prompts"
-"$EVAL_ORCHESTRATOR" eval -n "${EVAL_REPEAT:-3}" -tasks "$here/tasks"
+[[ -n "${EVAL_LOG:-}" ]] && args+=(-log "$EVAL_LOG")
+# Not start the window at once: spans of inner loops that ended just before the lock still arrive, and would count as eval spend.
+# Spans reach Prometheus through the Collector's batch and scrape intervals.
+sleep "${EVAL_SETTLE:-120}"
+start="$(date +%s)"
+res="$("$EVAL_ORCHESTRATOR" eval -n "${EVAL_REPEAT:-3}" "${args[@]}")"
+sleep "${EVAL_SETTLE:-120}"
+# Measured while the prompts lock is held, so no inner loop's calls are in it.
+jq --argjson usd "$(spent "$start")" '.usd = $usd' <<<"$res"

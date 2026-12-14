@@ -40,13 +40,14 @@ collect ─→ analyze ─→ propose PR ─→ eval ─→ merge (auto or human
 |---|---|
 | Collect (every 12 hours) | Inner-loop outcomes (rounds used, cap hits), review findings on agent PRs, error spans in Tempo, error rates in Prometheus |
 | Analyze | claude groups recurring failures and names the cause: prompt, missing skill, missing fact, threshold |
-| Propose | claude opens a PR against Home Repo or this repo, citing the evidence |
-| Eval | Run the eval task set on the desktop cluster; post the score as a required status check `eval` |
+| Propose | claude opens a PR against Home Repo or this repo, citing the evidence and earlier rejected attempts (diff, reason, failed dev replies) |
+| Eval | Run the dev and held-out task sets on the desktop cluster; post the result as a required status check `eval` |
 | Merge | By the policy below |
 | Watch | Re-run eval after merge; auto-revert if the score drops |
 
 The eval task set is a fixed list of tasks with machine-checkable pass criteria (tests, expected
-output). Runs on the desktop (the platform itself, not a self-hosted runner: the repo goes public), because
+output), split into a dev set the proposer may read and a held-out set it never sees. Auto-merge
+needs both sets to hold and cost and time per call not to rise beyond a tolerance. Runs on the desktop (the platform itself, not a self-hosted runner: the repo goes public), because
 GitHub-hosted CI cannot reach the cluster. Code tests run in GitHub Actions ([orchestrator.md](orchestrator.md#ci-step)).
 
 Automated as the Harness Optimization Loop: [harness-loop.md](harness-loop.md).
@@ -55,7 +56,7 @@ Automated as the Harness Optimization Loop: [harness-loop.md](harness-loop.md).
 
 Split by blast radius and whether eval can judge the change.
 
-| Auto-merge (eval score must not drop) | Human merge |
+| Auto-merge (no dev or held-out task drops; cost and time within tolerance) | Human merge |
 |---|---|
 | New skills, skill procedure tweaks | Agent roles, adding or removing agents, routing rules |
 | systemPrompt wording and examples that keep role and permissions | Permissions: tools, egress, credentials, who can push |

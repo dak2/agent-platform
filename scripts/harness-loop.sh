@@ -60,7 +60,7 @@ run_eval() { # dir out sha
     # Not the PR's eval/run: a PR could rewrite its own judge. Always run the copy taken from main.
     # Not inherit stdin: it is the PR list, and a judge reading stdin would swallow the remaining PRs.
     # Not stderr to the log only: its last orchestrator line becomes the PR status, e.g. an uncovered prompt.
-    if ! "$WORK/judge/run" "$1" >"$c.tmp" </dev/null 2>"$WORK/eval.err"; then
+    if ! EVAL_LOG="$c.dev.jsonl" "$WORK/judge/run" "$1" >"$c.tmp" </dev/null 2>"$WORK/eval.err"; then
       cat "$WORK/eval.err" >&2; return 1
     fi
     cat "$WORK/eval.err" >&2
@@ -80,9 +80,13 @@ if [[ ! -x "$WORK/main/eval/run" ]]; then
   echo "no eval/run on main: auto-merge disabled, PRs wait for a human"; exit 0
 fi
 cp -r "$WORK/main/eval" "$WORK/judge"
-export EVAL_MAIN="$WORK/main" EVAL_ORCHESTRATOR="$ORCH"
-# Not the SHA alone: a new eval set on main must re-judge every PR.
-JUDGE_ID="$(git -C "$WORK/main" rev-parse HEAD:eval)"
+# Not in the repo: codex clones it, so held-out tasks there would be visible to the proposer.
+HOLDOUT="${FACTORY_HOLDOUT:-${XDG_CONFIG_HOME:-$HOME/.config}/agent-platform/eval-holdout}"
+export EVAL_MAIN="$WORK/main" EVAL_ORCHESTRATOR="$ORCH" EVAL_HOLDOUT="$HOLDOUT"
+[[ -d "$HOLDOUT" ]] || echo "no held-out tasks in $HOLDOUT: every PR waits for a human"
+# Not the SHA alone: a new eval set on main, or new held-out tasks, must re-judge every PR.
+holdout_id="$( (cd "$HOLDOUT" 2>/dev/null && find . -name '*.json' -type f | LC_ALL=C sort | xargs -r sha256sum) | sha256sum | cut -c1-12)"
+JUDGE_ID="$(git -C "$WORK/main" rev-parse HEAD:eval)-$holdout_id"
 mkdir -p "$WORK/cache"
 over_budget && exit 0
 run_eval "$WORK/main" "$WORK/main.json" "$(git -C "$WORK/main" rev-parse HEAD)"
@@ -108,15 +112,23 @@ while read -r num sha reviewed url; do
   if ! run_eval "$WORK/pr" "$WORK/pr.json" "$sha"; then
     status "$sha" error "$( (grep -hE '^(orchestrator|eval/run):' "$WORK/eval.err" || echo 'eval failed to run') | tail -n1 | cut -c1-140)"; continue
   fi
+  devlog="$WORK/cache/$JUDGE_ID-$sha.json.dev.jsonl"
+  # Not only on close: the next proposal for this cluster reads why this SHA was held (dev replies only).
+  reject() { $seen || "$ORCH" record -kind eval-reject -ref "$url" -sha "$sha" -text "$1" -log "$devlog" <"$WORK/paths"; }
   # Not re-post on a cache hit: one status per SHA, not one per pass.
   if "$ORCH" watch -before "$WORK/main.json" -after "$WORK/pr.json" >"$WORK/verdict.json"; then
     $seen || status "$sha" success "$(jq -r '"score \(.before) -> \(.after)"' "$WORK/verdict.json")"
   else
-    $seen || status "$sha" failure "$(jq -r '"regressed: \(.regressions | join(","))"' "$WORK/verdict.json" | cut -c1-140)"
+    why="$(jq -r '"regressed: \(.regressions | join(","))"' "$WORK/verdict.json")"
+    $seen || status "$sha" failure "$(cut -c1-140 <<<"$why")"
+    reject "$why"
     continue
   fi
 
-  if ! "$ORCH" gate -before "$WORK/main.json" -after "$WORK/pr.json" -lines "$lines" <"$WORK/paths"; then
+  if ! "$ORCH" gate -before "$WORK/main.json" -after "$WORK/pr.json" -lines "$lines" <"$WORK/paths" >"$WORK/gate.json"; then
+    why="$(jq -r '.reason // empty' "$WORK/gate.json" 2>/dev/null || true)"
+    log "PR #$num: human merge: ${why:-gate failed}"
+    [[ -z "$why" ]] || reject "$why"
     continue # Not merged here: Gate said human, so CODEOWNERS review decides.
   fi
   # Not only the required checks: path-filtered ones (skills-image pin) cannot be required, yet must pass.

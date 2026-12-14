@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -96,8 +97,9 @@ func proposeCmd(args []string) (int, error) {
 	// Not only proposals in the window: a PR open longer than the window must still block a duplicate.
 	props := harness.Proposals(all)
 	open := map[string]bool{}
+	var g *harness.GitHub
 	if bot := os.Getenv("FACTORY_BOT"); bot != "" {
-		g := &harness.GitHub{Base: env("GITHUB_API_URL", "https://api.github.com"), Token: os.Getenv("GITHUB_TOKEN"),
+		g = &harness.GitHub{Base: env("GITHUB_API_URL", "https://api.github.com"), Token: os.Getenv("GITHUB_TOKEN"),
 			Repo: env("GITHUB_REPOSITORY", "dak2/agent-platform")}
 		if open, err = g.OpenClusters(context.Background(), bot); err != nil {
 			return 0, err
@@ -107,10 +109,25 @@ func proposeCmd(args []string) (int, error) {
 		return 0, fmt.Errorf("set FACTORY_BOT to check open harness PRs")
 	}
 	picked := harness.Select(harness.Carry(harness.ClusterSignals(sigs), props), harness.LastProposed(props), open)
+	// Not only signals in the window: a fix rejected long ago is still a fix not to repeat.
+	task := func(ctx context.Context, cl harness.Cluster) string {
+		rej := harness.Rejected(all, cl.ID)
+		for i := range rej {
+			if g == nil {
+				break
+			}
+			var err error
+			// Not fail the proposal on a missing diff: the reasons alone still steer it.
+			if rej[i].Diff, err = g.Diff(ctx, rej[i].PR); err != nil {
+				fmt.Fprintln(os.Stderr, "orchestrator: rejected diff:", err)
+			}
+		}
+		return harness.Task(cl, rej)
+	}
 	if *dry {
 		out := []map[string]any{}
 		for _, c := range picked {
-			out = append(out, map[string]any{"cluster": c, "task": harness.Task(c)})
+			out = append(out, map[string]any{"cluster": c, "task": task(context.Background(), c)})
 		}
 		return 0, printJSON(out)
 	}
@@ -147,7 +164,7 @@ func proposeCmd(args []string) (int, error) {
 			break
 		}
 		id := runID()
-		res := r.Run(ctx, factory.KindBuild, harness.Task(cl))
+		res := r.Run(ctx, factory.KindBuild, task(ctx, cl))
 		// Not skip the proposal record on failure: retrying a cluster the loop cannot fix burns model calls every pass.
 		sigs := append(orchestrator.Signals(res, id, time.Now()), ledger.Signal{
 			Time: time.Now(), Source: ledger.SourceHarness, Kind: factory.SigProposal, Ref: id,
@@ -175,10 +192,10 @@ func gateCmd(args []string, in io.Reader) (int, error) {
 	gi := factory.GateInput{Paths: paths, ChangedLines: *lines}
 	// Not fail on a missing eval file: no eval result means human merge, which Gate already decides.
 	if *before != "" && *after != "" {
-		if gi.Before, err = harness.ReadEval(*before); err != nil {
+		if gi.Before, gi.BeforeCost, err = harness.ReadEval(*before); err != nil {
 			return 0, err
 		}
-		if gi.After, err = harness.ReadEval(*after); err != nil {
+		if gi.After, gi.AfterCost, err = harness.ReadEval(*after); err != nil {
 			return 0, err
 		}
 	}
@@ -205,16 +222,17 @@ func watchCmd(args []string) (int, error) {
 	if err := fs.Parse(args); err != nil {
 		return 0, err
 	}
-	b, err := harness.ReadEval(*before)
+	b, _, err := harness.ReadEval(*before)
 	if err != nil {
 		return 0, err
 	}
-	a, err := harness.ReadEval(*after)
+	a, _, err := harness.ReadEval(*after)
 	if err != nil {
 		return 0, err
 	}
+	// Not cost here: one noisy post-merge run would revert a change that passed the gate's cost check.
 	reg := factory.Regressed(b, a)
-	if err := printJSON(map[string]any{"revert": reg, "regressions": factory.Regressions(b, a),
+	if err := printJSON(map[string]any{"revert": reg, "regressions": factory.Public(factory.Regressions(b, a)),
 		"before": b.Score(), "after": a.Score()}); err != nil {
 		return 0, err
 	}
@@ -226,14 +244,19 @@ func watchCmd(args []string) (int, error) {
 
 func recordCmd(args []string, in io.Reader) (int, error) {
 	fs := flag.NewFlagSet("record", flag.ContinueOnError)
-	kind := fs.String("kind", "", "auto-merge | watch-revert")
+	kind := fs.String("kind", "", "auto-merge | watch-revert | eval-reject")
 	ref := fs.String("ref", "", "PR URL")
+	sha := fs.String("sha", "", "eval-reject: evaluated head SHA")
+	text := fs.String("text", "", "eval-reject: gate or eval reason")
+	logPath := fs.String("log", "", "eval-reject: failed dev-task replies (orchestrator eval -log)")
 	if err := fs.Parse(args); err != nil {
 		return 0, err
 	}
 	// Not accept any kind: only the merge script's own events belong here; others come from harvest or run.
-	if *kind != factory.SigAutoMerge && *kind != factory.SigWatchRevert {
-		return 0, fmt.Errorf("kind must be %s or %s", factory.SigAutoMerge, factory.SigWatchRevert)
+	switch *kind {
+	case factory.SigAutoMerge, factory.SigWatchRevert, factory.SigEvalReject:
+	default:
+		return 0, fmt.Errorf("kind must be %s, %s or %s", factory.SigAutoMerge, factory.SigWatchRevert, factory.SigEvalReject)
 	}
 	if *ref == "" {
 		return 0, fmt.Errorf("-ref required")
@@ -242,8 +265,74 @@ func recordCmd(args []string, in io.Reader) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return 0, book().Append(ledger.Signal{ID: *ref + "#" + *kind, Time: time.Now(), Source: ledger.SourceHarness,
-		Kind: *kind, Ref: *ref, Paths: paths})
+	id := *ref + "#" + *kind
+	msg := ""
+	if *kind == factory.SigEvalReject {
+		if *sha == "" || *text == "" {
+			return 0, fmt.Errorf("eval-reject needs -sha and -text")
+		}
+		// Not one per PR: each pushed SHA gets its own verdict.
+		id += "#" + *sha
+		if msg, err = rejectText(*text, *logPath); err != nil {
+			return 0, err
+		}
+	}
+	l := book()
+	seen, err := l.IDs()
+	if err != nil {
+		return 0, err
+	}
+	if seen[id] {
+		return 0, nil
+	}
+	return 0, l.Append(ledger.Signal{ID: id, Time: time.Now(), Source: ledger.SourceHarness,
+		Kind: *kind, Ref: *ref, Text: msg, Paths: paths})
+}
+
+func rejectText(reason, logPath string) (string, error) {
+	var b strings.Builder
+	b.WriteString(reason)
+	if logPath == "" {
+		return b.String(), nil
+	}
+	f, err := os.Open(logPath)
+	if os.IsNotExist(err) {
+		return b.String(), nil
+	}
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	dec := json.NewDecoder(f)
+	for {
+		var l eval.Log
+		if err := dec.Decode(&l); err == io.EOF {
+			break
+		} else if err != nil {
+			return "", fmt.Errorf("%s: %w", logPath, err)
+		}
+		// Not trust the file blindly: a held-out reply here would leak the held-out set to the proposer.
+		if strings.HasPrefix(l.Task, factory.HoldoutPrefix) {
+			continue
+		}
+		fmt.Fprintf(&b, "\ndev task %s (%s, want %s) replied: %s", l.Task, l.Agent, l.Want, l.Reply)
+	}
+	return b.String(), nil
+}
+
+func writeJSONL[T any](path string, xs []T) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	enc := json.NewEncoder(f)
+	for _, x := range xs {
+		if err := enc.Encode(x); err != nil {
+			f.Close()
+			return err
+		}
+	}
+	return f.Close()
 }
 
 func dial(ctx context.Context) (*kagent.Client, error) {
@@ -275,6 +364,8 @@ func set(csv string) map[string]bool {
 func evalCmd(args []string) (int, error) {
 	fs := flag.NewFlagSet("eval", flag.ContinueOnError)
 	dir := fs.String("tasks", "eval/tasks", "task directory")
+	holdout := fs.String("holdout", "", "held-out task directory, outside the repo (ids get holdout/)")
+	logPath := fs.String("log", "", "write failed dev-task replies here as JSONL (never held-out ones)")
 	timeout := fs.Duration("timeout", time.Hour, "whole eval")
 	repeat := fs.Int("n", 1, "runs per task; a task passes on a majority (odd)")
 	check := fs.Bool("check", false, "only check that every prompt changed from <base> to <head> has a task")
@@ -287,6 +378,14 @@ func evalCmd(args []string) (int, error) {
 	}
 	if len(tasks) == 0 {
 		return 0, fmt.Errorf("no tasks in %s", *dir)
+	}
+	if *holdout != "" {
+		h, err := eval.Load(os.DirFS(*holdout))
+		if err != nil {
+			// Not the error text: it names the file, and the last stderr line becomes the PR's eval status.
+			return 0, fmt.Errorf("held-out task set does not load; run orchestrator eval -check -tasks %s prompts prompts to see why", *holdout)
+		}
+		tasks = append(tasks, eval.Holdout(h)...)
 	}
 	if *check {
 		if fs.NArg() != 2 {
@@ -315,5 +414,10 @@ func evalCmd(args []string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return 0, printJSON(map[string]any{"tasks": res})
+	if *logPath != "" {
+		if err := writeJSONL(*logPath, res.Logs); err != nil {
+			return 0, err
+		}
+	}
+	return 0, printJSON(res)
 }

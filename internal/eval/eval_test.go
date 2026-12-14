@@ -39,7 +39,12 @@ func TestRepoTaskSet(t *testing.T) {
 			t.Errorf("%s needs a canary and an approve task", r)
 		}
 	}
-	if m := factory.Gate(factory.GateInput{Paths: []string{"prompts/gemini.md"}, Before: run, After: run, ChangedLines: 1}); m.Mode != factory.MergeAuto {
+	// Not in the repo: held-out tasks live on the host (README.md), so stand in two here.
+	run["holdout/a"], run["holdout/b"] = true, true
+	usd := 1.0
+	c := factory.Cost{Calls: 1, Seconds: 1, USD: &usd}
+	if m := factory.Gate(factory.GateInput{Paths: []string{"prompts/gemini.md"}, Before: run, After: run, ChangedLines: 1,
+		BeforeCost: c, AfterCost: c}); m.Mode != factory.MergeAuto {
 		t.Errorf("task set does not satisfy Gate: %s", m.Reason)
 	}
 }
@@ -118,8 +123,11 @@ func TestRun(t *testing.T) {
 	}
 	f := &fake{replies: map[string][]string{"grok-bot": {`{"verdict":"reject","findings":["x"]}`}, "gemini": {"no verdict"}}}
 	got, err := Run(context.Background(), f, tasks, 1)
-	if err != nil || !got["canary/a"] || got["review/b"] || len(got) != 2 {
-		t.Fatalf("got %v, %v", got, err)
+	if err != nil || !got.Tasks["canary/a"] || got.Tasks["review/b"] || len(got.Tasks) != 2 || got.Calls != 2 {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if len(got.Logs) != 1 || got.Logs[0].Task != "review/b" || got.Logs[0].Reply != "no verdict" {
+		t.Errorf("logs = %+v, want the failed dev reply", got.Logs)
 	}
 	if !strings.Contains(f.prompts[0], "TASK-A") || !strings.Contains(f.prompts[0], `{"verdict"`) {
 		t.Errorf("prompt is not the loop's review prompt: %s", f.prompts[0])
@@ -151,9 +159,22 @@ func TestRunMajority(t *testing.T) {
 	for _, tt := range tests {
 		f := &fake{replies: map[string][]string{"gemini": tt.replies}}
 		got, err := Run(context.Background(), f, task, 3)
-		if err != nil || got["review/b"] != tt.want || len(f.prompts) != tt.calls {
+		if err != nil || got.Tasks["review/b"] != tt.want || len(f.prompts) != tt.calls || got.Calls != tt.calls {
 			t.Errorf("%s: got %v after %d calls, %v", tt.name, got, len(f.prompts), err)
 		}
+	}
+}
+
+func TestRunHoldoutNotLogged(t *testing.T) {
+	tasks := Holdout([]Task{{ID: "review/b", Agent: "gemini", Task: "t", Work: "w", Want: "approve"}})
+	f := &fake{replies: map[string][]string{"gemini": {"SECRET reply"}}}
+	got, err := Run(context.Background(), f, tasks, 1)
+	if err != nil || len(got.Logs) != 0 {
+		t.Fatalf("held-out reply logged: %+v, %v", got.Logs, err)
+	}
+	// Same as eval/README.md: printf %s review/b | sha256sum | cut -c1-8
+	if _, ok := got.Tasks["holdout/2d3a567e"]; !ok || len(got.Tasks) != 1 {
+		t.Errorf("tasks = %v, want the opaque id holdout/2d3a567e", got.Tasks)
 	}
 }
 

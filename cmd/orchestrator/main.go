@@ -35,13 +35,15 @@ Harness loop (docs/harness-loop.md):
   orchestrator gate -before b.json -after a.json -lines N < paths   merge mode with anti-gaming rules
   orchestrator watch -before b.json -after a.json    post-merge check; exit 2 means revert
   orchestrator record -kind auto-merge|watch-revert -ref URL < paths
-  orchestrator eval [-n 3] -tasks eval/tasks         eval set on live agents -> {"tasks":{id:bool}}
-  orchestrator eval -check -tasks T <base> <head>    fail if a prompt changed between dirs has no task
+  orchestrator record -kind eval-reject -ref URL -sha S -text why [-log dev.jsonl] < paths
+  orchestrator eval [-n 3] -tasks eval/tasks [-holdout D] [-log f]   live agents -> {"tasks":{id:bool},"calls","seconds"}
+  orchestrator eval -check -tasks T [-holdout D] <base> <head>  fail if a prompt changed between dirs has no task
 
 Env: KAGENT_MCP_URL (default http://127.0.0.1:8083/mcp), KAGENT_USER (admin@kagent.dev),
 KAGENT_NAMESPACE (kagent), FACTORY_LEDGER (~/.local/state/agent-platform/ledger.jsonl),
 GITHUB_TOKEN, GITHUB_REPOSITORY (dak2/agent-platform), FACTORY_BOT, FACTORY_HUMANS,
-GITHUB_PUSH_TOKEN (codex's pushes), CODEX_BIN (codex), FACTORY_CODEX_HOME (<state>/codex-home).
+GITHUB_PUSH_TOKEN (codex's pushes), CODEX_BIN (codex), FACTORY_CODEX_HOME (<state>/codex-home),
+FACTORY_HOLDOUT (~/.config/agent-platform/eval-holdout; codex's sandbox denies it).
 run -kind build waits for the "test" check on each commit codex's runner pushes (-ci-wait, default 30m).
 Exit: 0 answered / pr-opened / auto, 2 escalated / human, 1 error.
 `
@@ -241,6 +243,10 @@ func codexRunner() (*codex.Runner, error) {
 		Token:  os.Getenv("GITHUB_PUSH_TOKEN"), Go: g,
 		Name: "codex (factory)", Email: "codex@factory.invalid",
 	}
+	// Not deny a missing path: codex may reject a profile entry that does not exist.
+	if h := holdoutDir(); dirExists(h) {
+		c.Holdout = h
+	}
 	// Not fail later at clone: the repo is private and a run without the token would only escalate.
 	if c.Token == "" {
 		return nil, fmt.Errorf("GITHUB_PUSH_TOKEN is empty: codex's runner cannot clone or push (docs/operations.md)")
@@ -251,6 +257,28 @@ func codexRunner() (*codex.Runner, error) {
 		}
 	}
 	return c, nil
+}
+
+// Not in the repo: codex clones it, so tasks there would be visible to the proposer.
+func holdoutDir() string {
+	if p := os.Getenv("FACTORY_HOLDOUT"); p != "" {
+		// Not a relative path: codex resolves a deny entry against its own cwd and would deny nothing.
+		if a, err := filepath.Abs(p); err == nil {
+			return a
+		}
+		return p
+	}
+	dir := os.Getenv("XDG_CONFIG_HOME")
+	if dir == "" {
+		home, _ := os.UserHomeDir()
+		dir = filepath.Join(home, ".config")
+	}
+	return filepath.Join(dir, "agent-platform", "eval-holdout")
+}
+
+func dirExists(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && fi.IsDir()
 }
 
 func codexCheckCmd() (int, error) {

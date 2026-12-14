@@ -27,8 +27,8 @@ Eval results are cached per (eval set, SHA), so a pass with no new commits runs 
 | Capture (loop) | `orchestrator run` | Appends test failures, review findings and escalations to the ledger |
 | Capture (human) | `orchestrator harvest` | From PRs by `FACTORY_BOT`: reviews, comments and commits by `FACTORY_HUMANS`, closed-unmerged PRs; merged `Revert "..."` PRs by anyone |
 | Cluster | `orchestrator propose -dry-run` | Groups similar signals by word overlap; keeps clusters seen in ≥2 tasks/PRs with weight ≥3 |
-| Propose | `orchestrator propose` | Runs one `build` inner loop per cluster (no cap) with the evidence; codex writes a `harness:` PR, the orchestrator opens it |
-| Eval | `eval/run <dir>` | Human-owned ([eval/README.md](../eval/README.md)). Fails if a changed prompt has no task; else, under the prompts lock, syncs the checkout's prompts, runs `orchestrator eval`, restores `main`'s prompts; prints `{"tasks":{"<id>":true\|false}}` |
+| Propose | `orchestrator propose` | Runs one `build` inner loop per cluster (no cap) with the evidence and the cluster's rejected PRs (closed unmerged or reverted: diff, gate reason, failed dev-task replies, human comments); codex writes a `harness:` PR, the orchestrator opens it |
+| Eval | `eval/run <dir>` | Human-owned ([eval/README.md](../eval/README.md)). Fails if a changed prompt has no task; else, under the prompts lock, syncs the checkout's prompts, runs `orchestrator eval` on the dev and held-out sets, restores `main`'s prompts; prints pass/fail per task plus calls, seconds and USD |
 | Gate | `orchestrator gate` | Merge mode: `Classify` plus the rules below |
 | Merge | script | Squash-merge pinned to the evaluated SHA, only if every check run passed (`skills-image` is path-filtered, so not required); posts status `eval` |
 | Sync | `scripts/sync-prompts.sh`, `scripts/apply-skills.sh` | Rolls `main`'s `prompts/` and `skills/kagent.yaml` out to the cluster at pass start, after each merge or revert, and at pass end; waits for a new ready revision per affected Agent |
@@ -39,6 +39,9 @@ Setup on the desktop (after Phase 0 and 4):
 ```bash
 # .env: FACTORY_BOT=<claude GitHub login>, FACTORY_HUMANS=dak2; gh logged in as FACTORY_BOT
 # .env: FACTORY_DAILY_USD_CAP=<USD per 24h>; check `scripts/spend.sh` exits 0 first.
+# Held-out tasks (eval/README.md), never committed: copy the approved set, then check they load.
+mkdir -p ~/.config/agent-platform/eval-holdout
+bin/orchestrator eval -check -tasks eval/tasks -holdout ~/.config/agent-platform/eval-holdout prompts prompts
 # Also set provider limits, the only hard stop: Anthropic Console > Settings > Limits, and a Google Cloud budget alert.
 # Not an admin login: admins bypass the ruleset, so protected PRs would merge on the Go gate alone.
 cp systemd/harness-loop.{service,timer} ~/.config/systemd/user/
@@ -54,7 +57,8 @@ the earlier proposal whose terms it matches, so its id survives old signals leav
 Ledger: `~/.local/state/agent-platform/ledger.jsonl` (`FACTORY_LEDGER`). One JSON signal per line.
 
 Signal weights (`factory.SignalWeight`): test-fail 1, review-reject 1, escalation 2,
-human-review 3, human-fix 4, closed-unmerged 4, revert 5.
+human-review 3, human-fix 4, closed-unmerged 4, revert 5. `eval-reject` (the gate's reason for a
+PR's SHA, with failed dev-task replies) has no weight: it explains a rejection, it is not a failure.
 
 ## Gate rules
 
@@ -63,9 +67,11 @@ Auto-merge only if all hold. Anything else waits for a human.
 | Rule | Guards against |
 |---|---|
 | `Classify`: every path on the allowlist, none protected | Loop widening its own power (P2) |
-| Every task that passed on `main` passes on the PR | Trading one task for another at equal score |
+| Every task that passed on `main` passes on the PR, dev and held-out | Trading one task for another at equal score |
+| ≥2 held-out tasks | Fitting the dev set the proposer can read |
 | Same task ids before and after | Hiding a failure by dropping a task |
-| Eval set has ≥5 tasks and at least one `canary/` task | Gaming a tiny or one-sided eval set |
+| Dev set has ≥5 tasks and at least one `canary/` task | Gaming a tiny or one-sided eval set |
+| USD per call ≤ `main` × 1.2 + $0.001; seconds per call ≤ `main` × 1.5 + 1s; unknown cost = human | A prompt that passes every task by spending more |
 | ≤200 changed lines | Large rewrites slipping through as "wording" |
 | ≤3 auto-merges per area per 7 days | One file drifting fast |
 | <2 reverts per area per 30 days | Repeating a change that keeps failing |
@@ -78,6 +84,8 @@ Area: one prompt file, one skill directory, or `observability/dashboards`.
 - The script runs `eval/run` copied from `main`, never the PR's copy.
 - `eval/run` must not leave a PR's prompts in ConfigMap `agent-prompts`; the pass ends by syncing
   `main` back in case it did.
+- Held-out tasks live outside the repo; codex's sandbox denies their directory, and reasons name
+  them only as "N held-out task(s)".
 - Canary tasks: known-bad changes reviewers must reject. A prompt that makes reviewers approve
   everything fails them. Pass criteria are machine-checked, not LLM-judged.
 - Escalation and the 3-round cap live in `internal/factory` (protected), so a prompt change cannot
@@ -103,13 +111,16 @@ the merge policy, the Lean spec. The loop still proposes them; a human merges.
 | Repeat flaky tasks (majority of N) before a revert | Done: `EVAL_REPEAT` (default 3) |
 | Split prompts into `prompts/<agent>.md` so prompt PRs can auto-merge | Done |
 | Apply merged prompts to the cluster after a merge or revert (`sync-prompts.sh`) | Done |
-| Holdout tasks the agents cannot read (outside their egress) | Proposed |
+| Held-out tasks the proposer cannot read | Built: owner approves and installs the set |
+| Cost and time per call in Gate | Built; settle time and counter accuracy unverified (roadmap check 18) |
+| Lower confidence bound instead of majority-of-3 | Proposed |
 | Ledger to Loki via the Collector `filelog` receiver; panel per cluster | Proposed |
 | Signals from Tempo error spans (attributes unverified, roadmap check 3) | Proposed |
 | Ruleset requiring checks `test`, `spec` and code owner review on `main` (`scripts/apply-ruleset.sh`) | Built, not applied |
 | Ruleset requiring status `eval` on `main` | Planned |
 
 Docs:
+- https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request (diff media type for rejected PRs)
 - https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request
 - https://docs.github.com/en/rest/commits/statuses#create-a-commit-status
 - https://docs.github.com/en/rest/pulls/reviews

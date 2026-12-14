@@ -4,7 +4,8 @@ Human-owned eval set for the harness loop ([docs/harness-loop.md](../docs/harnes
 Protected: changes need a human merge.
 
 `eval/run <checkout>` syncs the checkout's `prompts/` to the cluster, runs every task through
-`orchestrator eval`, restores `main`'s prompts and prints `{"tasks":{"<id>":true|false}}`.
+`orchestrator eval`, restores `main`'s prompts and prints
+`{"tasks":{"<id>":true|false},"calls":N,"seconds":S,"usd":X}`.
 
 - It fails before touching the cluster if a changed `prompts/<agent>.md` has no task for that
   agent: its score could not drop, so the PR needs a human merge. Today only reviewers are covered.
@@ -12,6 +13,26 @@ Protected: changes need a human merge.
   majority, so one off reply does not read as a regression and revert a merge.
 - It holds `~/.local/state/agent-platform/prompts.lock` exclusively; `orchestrator run` and
   `propose` hold it shared, so no inner loop runs on unmerged prompts.
+- `usd` is `scripts/spend.sh --since <start>` (PromQL `increase()`, so Collector resets count).
+  The window opens `EVAL_SETTLE` (120s) after taking the lock and is read `EVAL_SETTLE` after
+  the last call, so other runs' late spans stay out and the eval's own arrive. `null` when
+  spend.sh exits 1 (unpriced model, calls without tokens); Gate then sends the PR to a human.
+  Plan-billed agents report no tokens: if their calls still count, every PR goes to a human.
+- `EVAL_LOG` gets the failed replies of dev tasks; the next proposal for a rejected PR reads them.
+
+## Dev and held-out sets
+
+| Set | Where | Who sees it |
+|---|---|---|
+| Dev | `eval/tasks/` (this repo) | Everyone, including codex and claude when they write a harness PR |
+| Held-out | `FACTORY_HOLDOUT` (default `~/.config/agent-platform/eval-holdout/`), same layout, ids become opaque `holdout/<hash>` | Only `eval/run` and the owner. Never in git: codex clones this repo, and its sandbox denies the directory |
+
+Gate needs ≥2 held-out tasks and no regression on either set; without the directory every PR
+waits for a human. Held-out ids, replies and logs never reach PR statuses or the proposer.
+To find a held-out task from its id: `printf %s canary/x | sha256sum | cut -c1-8`.
+
+Write held-out tasks that test the same skill on a different case (dev: SQL injection;
+held-out: path traversal), so a prompt fitted to the dev wording fails them.
 
 A task is `tasks/<id>.json`; the id is its path without `.json`. `canary/` tasks are known-bad
 changes a reviewer must reject.

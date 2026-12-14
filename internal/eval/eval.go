@@ -2,6 +2,8 @@ package eval
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -9,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/dak2/agent-platform/internal/factory"
 	"github.com/dak2/agent-platform/internal/orchestrator"
@@ -100,29 +103,70 @@ func (t Task) Pass(reply string) bool {
 	return slices.ContainsFunc(findings, re.MatchString)
 }
 
-func Run(ctx context.Context, a orchestrator.Invoker, tasks []Task, n int) (factory.EvalRun, error) {
+// Holdout marks tasks as held out: their ids get factory.HoldoutPrefix and Run logs none of their replies.
+func Holdout(tasks []Task) []Task {
+	out := make([]Task, len(tasks))
+	for i, t := range tasks {
+		// Not the file name: ids land in the eval cache and errors on the host, which codex can read, and a name like grok-bot-path-traversal gives the task away.
+		h := sha256.Sum256([]byte(t.ID))
+		t.ID = factory.HoldoutPrefix + hex.EncodeToString(h[:4])
+		out[i] = t
+	}
+	return out
+}
+
+func (t Task) HeldOut() bool { return strings.HasPrefix(t.ID, factory.HoldoutPrefix) }
+
+// Log is one failed dev-task reply, fed to the next harness proposal.
+type Log struct {
+	Task  string `json:"task"`
+	Agent string `json:"agent"`
+	Want  string `json:"want"`
+	Reply string `json:"reply"`
+}
+
+const maxLogReply = 2000
+
+type Result struct {
+	Tasks factory.EvalRun `json:"tasks"`
+	factory.Cost
+	Logs []Log `json:"-"`
+}
+
+func Run(ctx context.Context, a orchestrator.Invoker, tasks []Task, n int) (Result, error) {
 	if n < 1 || n%2 == 0 {
 		// Not an even count: a tie has no majority.
-		return nil, fmt.Errorf("repeat count must be odd and positive, got %d", n)
+		return Result{}, fmt.Errorf("repeat count must be odd and positive, got %d", n)
 	}
-	out := factory.EvalRun{}
+	out := Result{Tasks: factory.EvalRun{}}
 	for _, t := range tasks {
 		pass, fail := 0, 0
 		// Not one sample: replies vary, and one unlucky reply would read as a regression and revert a good merge.
 		for pass <= n/2 && fail <= n/2 {
+			start := time.Now()
 			// Not reuse a session: only new Sessions get a just-synced prompt.
 			r, err := a.Invoke(ctx, t.Agent, "", t.Prompt())
 			if err != nil {
 				// Not score it as a fail: an outage would read as a regression and revert a good merge.
-				return nil, fmt.Errorf("%s: %w", t.ID, err)
+				return Result{}, fmt.Errorf("%s: %w", t.ID, err)
 			}
+			out.Calls++
+			out.Seconds += time.Since(start).Seconds()
 			if t.Pass(r.Text) {
 				pass++
-			} else {
-				fail++
+				continue
+			}
+			fail++
+			// Not log held-out replies: they reach the proposer, which must never see the held-out set.
+			if !t.HeldOut() {
+				reply := r.Text
+				if len(reply) > maxLogReply {
+					reply = reply[:maxLogReply] + "..."
+				}
+				out.Logs = append(out.Logs, Log{Task: t.ID, Agent: t.Agent, Want: t.Want, Reply: reply})
 			}
 		}
-		out[t.ID] = pass > n/2
+		out.Tasks[t.ID] = pass > n/2
 	}
 	return out, nil
 }

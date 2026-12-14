@@ -179,3 +179,12 @@ func TestLeaked(t *testing.T) {
 		t.Error("leaked")
 	}
 }
+
+func TestProfileDeniesHoldout(t *testing.T) {
+	if p := profileTOML("/h", "/c", "/cfg/eval-holdout"); !strings.Contains(p, `"/cfg/eval-holdout" = "deny"`) {
+		t.Fatalf("holdout not denied:\n%s", p)
+	}
+	if p := profileTOML("/h", "/c", ""); strings.Count(p, `"deny"`) != 1 {
+		t.Fatalf("empty holdout added a deny:\n%s", p)
+	}
+}

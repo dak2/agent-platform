@@ -33,6 +33,8 @@ type Runner struct {
 	Go     string
 	Name   string
 	Email  string
+	// Held-out eval tasks on the host; denied so codex cannot fit a harness fix to them.
+	Holdout string
 }
 
 const (
@@ -52,7 +54,11 @@ func CommitAllowed(ctx context.Context) bool { return ctx.Value(commitKey{}) == 
 // Not :workspace alone: commands could read CODEX_HOME/auth.json and the network.
 // Not the cache in the clone: gofmt and the YAML/JSON checks in scripts/check.sh would scan the modules.
 // https://learn.chatgpt.com/docs/permissions
-func profileTOML(home, cache string) string {
+func profileTOML(home, cache, holdout string) string {
+	deny := ""
+	if holdout != "" {
+		deny = fmt.Sprintf("%q = \"deny\"\n", holdout)
+	}
 	return fmt.Sprintf(`forced_login_method = "chatgpt"
 approval_policy = "never"
 default_permissions = "factory"
@@ -63,14 +69,14 @@ extends = ":workspace"
 [permissions.factory.filesystem]
 %q = "deny"
 %q = "write"
-
+%s
 [permissions.factory.network]
 enabled = false
-`, home, cache)
+`, home, cache, deny)
 }
 
 func (r *Runner) writeProfile(cache string) error {
-	return os.WriteFile(filepath.Join(r.Home, profile+".config.toml"), []byte(profileTOML(r.Home, cache)), 0o600)
+	return os.WriteFile(filepath.Join(r.Home, profile+".config.toml"), []byte(profileTOML(r.Home, cache, r.Holdout)), 0o600)
 }
 
 func (r *Runner) Invoke(ctx context.Context, agent, session, msg string) (kagent.Reply, error) {
@@ -425,6 +431,13 @@ func (r *Runner) Check(ctx context.Context) error {
 		{`echo ok > ../cache/f`, true, "write in the Go cache"},
 		{`cat "$CODEX_HOME/auth.json"`, false, "read auth.json"},
 		{`exec 3<>/dev/tcp/1.1.1.1/443`, false, "open a network connection"},
+	}
+	if r.Holdout != "" {
+		checks = append(checks, struct {
+			script string
+			allow  bool
+			what   string
+		}{fmt.Sprintf("ls %q", r.Holdout), false, "list held-out eval tasks"})
 	}
 	for _, c := range checks {
 		// Not -C: codex 0.171 (nixpkgs 26.11) rejects it together with -p.
